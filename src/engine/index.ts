@@ -18,7 +18,6 @@ export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
   seed: 1,
   lookbackDays: 30,
   exitBlocksDuty: true,
-  preferStayForDuty: true,
   generate: true,
   maxPasses: 40,
   timeLimitMs: 20000,

@@ -225,7 +225,7 @@ export function buildModel(input: EngineInput): Model {
   for (const s of soldiers) {
     let unavailable = 0;
     for (let d = firstDay; d <= lastDay; d++) {
-      if (s.blockedDays.has(d) || (input.options.exitBlocksDuty && s.exitDays.has(d))) unavailable++;
+      if (s.blockedDays.has(d) || s.stayDays.has(d) || (input.options.exitBlocksDuty && s.exitDays.has(d))) unavailable++;
     }
     s.availableDays = periodDays - unavailable;
     s.availability = Math.max(0.05, s.availableDays / periodDays);

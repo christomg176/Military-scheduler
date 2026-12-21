@@ -10,6 +10,7 @@ export type ViolationCode =
   | 'inactive'
   | 'unavailable'
   | 'exit'
+  | 'stay'
   | 'excluded'
   | 'notEligible'
   | 'qualification'
@@ -27,6 +28,7 @@ export const VIOLATION_LABELS: Record<ViolationCode, string> = {
   inactive: 'ανενεργοί',
   unavailable: 'σε άδεια/απουσία',
   exit: 'εξοδούχοι',
+  stay: 'αδειούχοι',
   excluded: 'αποκλεισμένοι από την υπηρεσία',
   notEligible: 'μη επιλέξιμοι',
   qualification: 'χωρίς το απαιτούμενο προσόν',
@@ -45,6 +47,7 @@ export const VIOLATION_REASONS: Record<ViolationCode, string> = {
   inactive: 'Ανενεργός στρατιώτης',
   unavailable: 'Σε άδεια ή απουσία',
   exit: 'Εξοδούχος',
+  stay: 'Αδειούχος',
   excluded: 'Αποκλεισμένος από αυτή την υπηρεσία',
   notEligible: 'Μη επιλέξιμος για αυτή την υπηρεσία',
   qualification: 'Δεν έχει το απαιτούμενο προσόν',
@@ -75,7 +78,9 @@ export function checkAvailability(s: SoldierCtx, slot: SlotCtx): ViolationCode |
   return touches(s.blockedDays, slot) ? 'unavailable' : null;
 }
 
+/** An Αδειούχος never takes a duty touching the day; an Εξοδούχος only if `exitBlocksDuty` is off. */
 export function checkExit(s: SoldierCtx, slot: SlotCtx, opts: StaticOptions): ViolationCode | null {
+  if (touches(s.stayDays, slot)) return 'stay';
   return opts.exitBlocksDuty && touches(s.exitDays, slot) ? 'exit' : null;
 }
 

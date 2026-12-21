@@ -192,7 +192,7 @@ export const replacementSchema = z.object({
   createdAt: isoDateTime,
 });
 
-/** exit = Εξοδούχος, stay = Αδειούχος (stays inside the camp). */
+/** exit = Εξοδούχος, stay = Αδειούχος (on leave that day: never on duty). */
 export const exitStatus = z.enum(['exit', 'stay']);
 
 export const exitRecordSchema = z.object({

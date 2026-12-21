@@ -28,7 +28,8 @@ const VIEWS: { value: View; label: string }[] = [
 const SHORT: Record<ExitStatus, string> = { exit: 'Ε', stay: 'Α' };
 const NEXT: Record<'none' | ExitStatus, ExitStatus | null> = { none: 'exit', exit: 'stay', stay: null };
 
-const conflictOf = (board: ExitBoard, c: BoardCell) => board.exitBlocksDuty && c.status === 'exit' && c.duties.length > 0;
+/** A mark that the duty rules forbid: an Αδειούχος always, an Εξοδούχος while the exit rule is on. */
+const conflictOf = (board: ExitBoard, c: BoardCell) => c.duties.length > 0 && (c.status === 'stay' || (board.exitBlocksDuty && c.status === 'exit'));
 
 async function change(soldier: BoardSoldier, date: string, status: ExitStatus | null) {
   try {
@@ -58,7 +59,7 @@ export function ExitsPage() {
     <>
       <PageHeader
         title={el.nav.exits}
-        subtitle={board?.exitBlocksDuty === false ? 'Ποιοι βγαίνουν έξοδο και ποιοι είναι αδειούχοι κάθε ημέρα.' : 'Ποιοι βγαίνουν έξοδο και ποιοι είναι αδειούχοι κάθε ημέρα. Ένας εξοδούχος δεν παίρνει υπηρεσία εκείνη την ημέρα.'}
+        subtitle={board?.exitBlocksDuty === false ? 'Ποιοι βγαίνουν έξοδο και ποιοι είναι αδειούχοι κάθε ημέρα. Ένας αδειούχος δεν παίρνει υπηρεσία εκείνη την ημέρα.' : 'Ποιοι βγαίνουν έξοδο και ποιοι είναι αδειούχοι κάθε ημέρα. Αδειούχοι και εξοδούχοι δεν παίρνουν υπηρεσία εκείνη την ημέρα.'}
         actions={view !== 'history' && <Button onClick={() => setSuggesting(true)}><Sparkles className="h-4 w-4" aria-hidden /> Πρόταση…</Button>}
       />
       <Tabs label="Προβολή" tabs={VIEWS} value={view} onChange={(v) => go({ view: v })} />
@@ -148,7 +149,7 @@ function DayView({ board, date, required }: { board: ExitBoard; date: string; re
                       <span className="min-w-0">
                         <Link to={`/soldiers/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
                         {c.duties.length > 0 && <span className="block text-xs text-slate-500">Υπηρεσία: {c.duties.join(', ')}</span>}
-                        {conflictOf(board, c) && <span className="flex items-center gap-1 text-xs text-red-700 dark:text-red-300"><AlertTriangle className="h-3 w-3" aria-hidden /> Εξοδούχος με υπηρεσία: χρειάζεται αντικατάσταση</span>}
+                        {conflictOf(board, c) && <span className="flex items-center gap-1 text-xs text-red-700 dark:text-red-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {c.status === 'stay' ? 'Αδειούχος' : 'Εξοδούχος'} με υπηρεσία: χρειάζεται αντικατάσταση</span>}
                         {c.absent && <span className="block text-xs text-amber-700 dark:text-amber-300">{el.availability[c.absent]}</span>}
                       </span>
                       <StatusButtons soldier={s} date={date} status={c.status} />

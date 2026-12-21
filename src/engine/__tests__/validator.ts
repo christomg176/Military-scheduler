@@ -71,6 +71,7 @@ export function validateSchedule(input: EngineInput, result: EngineResult): stri
       else if (d.isNight || d.difficulty >= 4) errors.push(`${tag}: restricted soldier on night/difficult duty`);
     }
     if (input.options.exitBlocksDuty && input.exits.some((x) => x.soldierId === s.id && x.status === 'exit' && dates.includes(x.date))) errors.push(`${tag}: exit day`);
+    if (input.exits.some((x) => x.soldierId === s.id && x.status === 'stay' && dates.includes(x.date))) errors.push(`${tag}: Αδειούχος day`);
     if (s.excludedDutyIds.includes(d.id) || d.excludedSoldierIds.includes(s.id)) errors.push(`${tag}: excluded`);
     if (s.eligibleDutyIds.length && !s.eligibleDutyIds.includes(d.id)) errors.push(`${tag}: soldier not eligible`);
     if (d.eligibleSoldierIds.length && !d.eligibleSoldierIds.includes(s.id)) errors.push(`${tag}: duty does not allow soldier`);

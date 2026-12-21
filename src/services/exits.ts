@@ -9,10 +9,9 @@ import { assignmentsBetween, loadSchedulingRules } from './scheduling';
 
 /**
  * Εξοδούχοι (soldiers allowed out of camp on a day) and Αδειούχοι (soldiers
- * who stay in). One record per soldier and day; no record = not designated.
- * By default an Εξοδούχος cannot hold a duty that day (setting
- * `exitBlocksDuty`), and Αδειούχοι are slightly preferred for that day's
- * duties (`preferStayForDuty`).
+ * on leave that day). One record per soldier and day; no record = not
+ * designated. An Αδειούχος never holds a duty that day; an Εξοδούχος does not
+ * either while the `exitBlocksDuty` setting is on (the default).
  */
 
 export const EXIT_LABEL: Record<ExitStatus, string> = { exit: 'Εξοδούχος', stay: 'Αδειούχος' };
@@ -150,7 +149,7 @@ export interface ExitProposal {
 export interface SuggestOptions {
   from: string;
   to: string;
-  /** Αδειούχοι needed each day (soldiers on duty that day count toward it). */
+  /** Αδειούχοι to propose each day. Soldiers on duty that day are never proposed. */
   staysPerDay: number;
   /** Keep the marks already saved and fill in only the rest. */
   keepExisting: boolean;
@@ -163,12 +162,13 @@ interface Tally {
 }
 
 /**
- * Proposes, day by day, who stays and who goes out. Soldiers on leave get
- * nothing; with `exitBlocksDuty`, soldiers with a duty that day must stay.
- * The remaining Αδειούχοι are the soldiers with the fewest stays so far
- * (history window = the lookback setting, plus earlier days of the
- * proposal), then those who went out most, then whoever stayed longest ago.
- * Everyone else available goes out. Deterministic: same data, same result.
+ * Proposes, day by day, who is Αδειούχος and who goes out. Soldiers absent
+ * that day get nothing. Soldiers with a duty that day are never Αδειούχοι:
+ * with `exitBlocksDuty` they get no mark (they stay for the duty), otherwise
+ * they may go out. The Αδειούχοι are the free soldiers with the fewest
+ * Αδειούχος days so far (history window = the lookback setting, plus earlier
+ * days of the proposal), then the fewest exits, then whoever was Αδειούχος
+ * longest ago. Everyone else free goes out. Deterministic: same data, same result.
  */
 export async function suggestExits(database: SchedulerDB, o: SuggestOptions): Promise<ExitProposal> {
   const required = Math.max(0, Math.floor(o.staysPerDay));
@@ -195,7 +195,10 @@ export async function suggestExits(database: SchedulerDB, o: SuggestOptions): Pr
       const c = board.cells.get(cellKey(s.id, date))!;
       const base = { soldierId: s.id, name: s.name, current: c.status };
       if (c.absent) rows.set(s.id, { ...base, status: null, reason: el.availability[c.absent] });
-      else if (board.exitBlocksDuty && c.duties.length) rows.set(s.id, { ...base, status: 'stay', reason: `Έχει υπηρεσία: ${c.duties.join(', ')}` });
+      else if (c.duties.length) {
+        const duty = `Έχει υπηρεσία: ${c.duties.join(', ')}`;
+        rows.set(s.id, board.exitBlocksDuty ? { ...base, status: null, reason: `${duty} (μένει στη μονάδα)` } : { ...base, status: 'exit', reason: `${duty} (όχι αδειούχος)` });
+      }
       else if (o.keepExisting && c.status) rows.set(s.id, { ...base, status: c.status, reason: 'Υπάρχουσα επιλογή' });
       else free.push(s);
     }
@@ -203,7 +206,7 @@ export async function suggestExits(database: SchedulerDB, o: SuggestOptions): Pr
     const ranked = [...free].sort((a, b) => {
       const ta = tally.get(a.id)!;
       const tb = tally.get(b.id)!;
-      return ta.stays - tb.stays || tb.exits - ta.exits || ta.lastStay.localeCompare(tb.lastStay) || a.name.localeCompare(b.name, 'el') || a.id.localeCompare(b.id);
+      return ta.stays - tb.stays || ta.exits - tb.exits || ta.lastStay.localeCompare(tb.lastStay) || a.name.localeCompare(b.name, 'el') || a.id.localeCompare(b.id);
     });
     for (const s of ranked) {
       const current = board.cells.get(cellKey(s.id, date))!.status;
@@ -215,7 +218,8 @@ export async function suggestExits(database: SchedulerDB, o: SuggestOptions): Pr
     }
     const ordered = board.soldiers.map((s) => rows.get(s.id)!);
     for (const r of ordered) {
-      if (r.status !== r.current) changes++;
+      // A null proposal leaves the saved mark alone, so it is not a change.
+      if (r.status !== null && r.status !== r.current) changes++;
       const t = tally.get(r.soldierId)!;
       if (r.status === 'stay') {
         t.stays++;

@@ -198,12 +198,7 @@ function RulesCard() {
           checked={rules.exitBlocksDuty}
           onChange={(v) => void save('exitBlocksDuty', v, `Κανόνας «ο εξοδούχος δεν παίρνει υπηρεσία»: ${v ? 'ενεργός' : 'ανενεργός'}.`)}
         />
-        <Toggle
-          label="Προτίμηση αδειούχων για υπηρεσίες"
-          hint="Ήπια προτίμηση: όταν δύο στρατιώτες είναι εξίσου δίκαιη επιλογή, προτιμάται όποιος είναι αδειούχος εκείνη την ημέρα."
-          checked={rules.preferStayForDuty}
-          onChange={(v) => void save('preferStayForDuty', v, `Προτίμηση αδειούχων για υπηρεσίες: ${v ? 'ενεργή' : 'ανενεργή'}.`)}
-        />
+        <p className="text-sm text-slate-600 dark:text-slate-300">Ο αδειούχος δεν παίρνει ποτέ υπηρεσία που αγγίζει την ημέρα του (αυστηρός κανόνας, πάντα ενεργός).</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <NumberField
             label="Ιστορικό δικαιοσύνης (ημέρες)"

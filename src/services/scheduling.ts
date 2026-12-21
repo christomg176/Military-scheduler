@@ -25,7 +25,6 @@ export interface GenerationParams {
 
 export interface SchedulingRules {
   exitBlocksDuty: boolean;
-  preferStayForDuty: boolean;
   lookbackDays: number;
 }
 
@@ -52,12 +51,11 @@ export async function saveFairnessSettings(database: SchedulerDB, rows: Fairness
 }
 
 export async function loadSchedulingRules(database: SchedulerDB): Promise<SchedulingRules> {
-  const [exitBlocksDuty, preferStayForDuty, lookbackDays] = await Promise.all([
+  const [exitBlocksDuty, lookbackDays] = await Promise.all([
     getSetting<boolean>('exitBlocksDuty', DEFAULT_APP_SETTINGS.exitBlocksDuty, database),
-    getSetting<boolean>('preferStayForDuty', DEFAULT_APP_SETTINGS.preferStayForDuty, database),
     getSetting<number>('lookbackDays', DEFAULT_APP_SETTINGS.lookbackDays, database),
   ]);
-  return { exitBlocksDuty, preferStayForDuty, lookbackDays };
+  return { exitBlocksDuty, lookbackDays };
 }
 
 export function toEngineSoldier(s: Soldier): EngineSoldier {
@@ -176,7 +174,6 @@ export async function loadEngineInput(database: SchedulerDB, o: InputOptions): P
       seed: o.seed,
       lookbackDays: o.lookbackDays,
       exitBlocksDuty: rules.exitBlocksDuty,
-      preferStayForDuty: rules.preferStayForDuty,
       generate: o.generate,
     },
   };

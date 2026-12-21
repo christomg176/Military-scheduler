@@ -228,11 +228,21 @@ describe('engine: exits (Εξοδούχοι / Αδειούχοι)', () => {
     expect(run(input).assignments).toHaveLength(7);
   });
 
-  it('Αδειούχοι are preferred for that day', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const input = makeInput({ startDate: '2026-01-05', endDate: '2026-01-05', soldiers: soldiers(3), exits: [{ soldierId: 's03', date: '2026-01-05', status: 'stay' }], options: { seed } });
-      expect(run(input).assignments[0].soldierId).toBe('s03');
+  it('an Αδειούχος never gets a duty that day, even with the exit rule off', () => {
+    for (const exitBlocksDuty of [true, false]) {
+      const input = makeInput({ soldiers: [soldier('a'), soldier('b')], exits: [{ soldierId: 'a', date: '2026-01-07', status: 'stay' }], options: { exitBlocksDuty } });
+      const r = run(input);
+      expect(r.assignments.filter((x) => x.soldierId === 'a').map((x) => x.date)).not.toContain('2026-01-07');
+      expect(r.assignments).toHaveLength(7);
     }
+  });
+
+  it('an Αδειούχος alone leaves the slot unfilled with the reason', () => {
+    const input = makeInput({ startDate: '2026-01-07', endDate: '2026-01-07', soldiers: [soldier('a')], exits: [{ soldierId: 'a', date: '2026-01-07', status: 'stay' }] });
+    const r = run(input);
+    expect(r.assignments).toHaveLength(0);
+    expect(r.unfilled[0].reasons[0].code).toBe('stay');
+    expect(r.unfilled[0].message).toContain('αδειούχοι: 1');
   });
 });
 

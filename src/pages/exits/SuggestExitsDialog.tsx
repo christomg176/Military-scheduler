@@ -54,7 +54,7 @@ export function SuggestExitsDialog({ from, to, onClose }: { from: string; to: st
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <NumberField label="Αδειούχοι ανά ημέρα" min={0} value={required} onChange={(v) => setStays(Math.max(0, Math.floor(v ?? 0)))} hint="Όσοι έχουν υπηρεσία την ημέρα μετρούν σε αυτούς. Οι υπόλοιποι διαθέσιμοι προτείνονται ως εξοδούχοι." />
+          <NumberField label="Αδειούχοι ανά ημέρα" min={0} value={required} onChange={(v) => setStays(Math.max(0, Math.floor(v ?? 0)))} hint="Όσοι έχουν υπηρεσία την ημέρα δεν προτείνονται ως αδειούχοι. Οι υπόλοιποι διαθέσιμοι προτείνονται ως εξοδούχοι." />
           <Toggle label="Διατήρηση υπαρχουσών επιλογών" checked={keepExisting} onChange={setKeepExisting} hint="Συμπληρώνονται μόνο όσοι δεν έχουν ήδη χαρακτηρισμό." />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">

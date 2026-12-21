@@ -94,42 +94,52 @@ describe('Εξοδούχοι / Αδειούχοι', () => {
     expect(board.cells.get(`${b.id}|2026-01-06`)?.status).toBe('exit');
   });
 
-  it('suggests fairly: soldiers on duty stay, absent ones get nothing, the rest rotate', async () => {
+  it('suggests fairly: soldiers on duty are never Αδειούχοι, absent ones get nothing, the rest rotate', async () => {
     const { db, a, b, c, d, gate } = await setup();
     await db.assignments.add(makeAssignment(a, gate, '2026-01-05'));
     await createAvailability({ soldierId: d.id, startDate: '2026-01-05', endDate: '2026-01-06', type: 'leave' }, db);
-    // b stayed recently, so c should stay first.
+    // b was Αδειούχος recently, so c goes first.
     await setExitStatus(db, b.id, '2026-01-04', 'stay');
 
-    const p = await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 2, keepExisting: true });
+    const p = await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 1, keepExisting: true });
     const day1 = new Map(p.days[0].rows.map((r) => [r.soldierId, r]));
-    expect(day1.get(a.id)).toMatchObject({ status: 'stay' });
+    expect(day1.get(a.id)).toMatchObject({ status: null });
     expect(day1.get(a.id)?.reason).toMatch(/Έχει υπηρεσία/);
     expect(day1.get(c.id)?.status).toBe('stay');
     expect(day1.get(b.id)?.status).toBe('exit');
     expect(day1.get(d.id)?.status).toBeNull();
-    expect(p.days[0]).toMatchObject({ stays: 2, exits: 1, shortfall: 0 });
-    // Day 2: nobody on duty; a and c have stayed more than b, so b stays, and one of a/c.
+    expect(p.days[0]).toMatchObject({ stays: 1, exits: 1, shortfall: 0 });
+    // Day 2: nobody on duty; a has no Αδειούχος days and the fewest exits, so a goes first.
     const day2 = new Map(p.days[1].rows.map((r) => [r.soldierId, r]));
-    expect(day2.get(b.id)?.status).toBe('stay');
-    expect(p.days[1].stays).toBe(2);
+    expect(day2.get(a.id)?.status).toBe('stay');
+    expect(day2.get(b.id)?.status).toBe('exit');
+    expect(day2.get(c.id)?.status).toBe('exit');
+    expect(p.days[1].stays).toBe(1);
 
     // Deterministic
-    expect(await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 2, keepExisting: true })).toEqual(p);
+    expect(await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 1, keepExisting: true })).toEqual(p);
 
     expect(await applyExitProposal(db, p)).toBe(p.changes);
-    const again = await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 2, keepExisting: true });
+    const again = await suggestExits(db, { from: '2026-01-05', to: '2026-01-06', staysPerDay: 1, keepExisting: true });
     expect(again.changes).toBe(0);
 
     const history = await exitHistory(db, '2026-01-01', '2026-01-31');
     const hb = history.find((h) => h.soldierId === b.id)!;
-    expect(hb).toMatchObject({ stays: 2, exits: 1, lastStay: '2026-01-06' });
+    expect(hb).toMatchObject({ stays: 1, exits: 2, lastStay: '2026-01-04' });
   });
 
   it('reports a shortfall when too few soldiers are available', async () => {
     const { db } = await setup();
     const p = await suggestExits(db, { from: '2026-01-05', to: '2026-01-05', staysPerDay: 6, keepExisting: false });
     expect(p.days[0]).toMatchObject({ stays: 4, exits: 0, shortfall: 2 });
+  });
+
+  it('a soldier on duty is not proposed as Αδειούχος even when more are needed', async () => {
+    const { db, a, gate } = await setup();
+    await db.assignments.add(makeAssignment(a, gate, '2026-01-05'));
+    const p = await suggestExits(db, { from: '2026-01-05', to: '2026-01-05', staysPerDay: 6, keepExisting: false });
+    expect(p.days[0].rows.find((r) => r.soldierId === a.id)?.status).toBeNull();
+    expect(p.days[0]).toMatchObject({ stays: 3, shortfall: 3 });
   });
 
   it('with the duty rule off, soldiers on duty may go out', async () => {
@@ -146,6 +156,20 @@ describe('Εξοδούχοι / Αδειούχοι', () => {
     await db.assignments.add(row);
     await setExitStatus(db, a.id, '2026-01-05', 'exit');
     expect((await auditPeriod(db, '2026-01-05', '2026-01-05')).get(row.id)).toContain('exit');
+  });
+
+  it('marking a soldier on duty as Αδειούχος flags the duty, even with the exit rule off', async () => {
+    const { db, a, b, gate } = await setup();
+    await setSetting('exitBlocksDuty', false, db);
+    const row = makeAssignment(a, gate, '2026-01-05');
+    await db.assignments.add(row);
+    await setExitStatus(db, a.id, '2026-01-05', 'stay');
+    expect((await auditPeriod(db, '2026-01-05', '2026-01-05')).get(row.id)).toContain('stay');
+    const needs = await assignmentsNeedingReplacement(db, '2026-01-05', '2026-01-05');
+    expect(needs.map((n) => n.assignment.id)).toEqual([row.id]);
+    const ranked = await rankCandidates(db, { dutyId: gate.id, date: '2026-01-05', assignmentId: row.id }, { from: '2026-01-05', to: '2026-01-05' });
+    expect(ranked.find((c) => c.soldierId === a.id)?.violations).toContain('stay');
+    expect(ranked.find((c) => c.soldierId === b.id)?.violations).toEqual([]);
   });
 });
 

@@ -5,7 +5,6 @@ import type { FairnessCriterion } from '../validation/schemas';
 export const CRITERIA: FairnessCriterion[] = ['total', 'difficult', 'easy', 'night', 'weekend', 'weekday', 'rest', 'rotation', 'consecutiveHard', 'history'];
 
 /** Preference for Αδειούχοι, in the same units as one criterion's marginal cost. */
-export const STAY_BONUS = 0.3;
 
 /** Scales weights to sum to 1. Negative/NaN become 0; all-zero stays all-zero. */
 export function normalizeWeights(w: Partial<Weights>): Weights {
@@ -28,13 +27,12 @@ export interface PeriodCounts {
   hours: number;
   load: number;
   fixed: number;
-  stay: number;
   weekdays: number[];
 }
 
 /** Counts of the soldier's assignments inside the period (fixed + new). */
 export function periodCounts(s: SoldierCtx, items: Item[] = s.items): PeriodCounts {
-  const c: PeriodCounts = { total: 0, difficult: 0, easy: 0, night: 0, weekend: 0, hours: 0, load: 0, fixed: 0, stay: 0, weekdays: [0, 0, 0, 0, 0, 0, 0] };
+  const c: PeriodCounts = { total: 0, difficult: 0, easy: 0, night: 0, weekend: 0, hours: 0, load: 0, fixed: 0, weekdays: [0, 0, 0, 0, 0, 0, 0] };
   for (const it of items) {
     if (it.kind === 'context') continue;
     c.total++;
@@ -46,7 +44,6 @@ export function periodCounts(s: SoldierCtx, items: Item[] = s.items): PeriodCoun
     c.hours += (it.endMin - it.startMin) / 60;
     c.load += it.difficulty / 3;
     c.weekdays[it.weekday]++;
-    if (s.stayDays.has(it.day)) c.stay++;
   }
   return c;
 }
@@ -105,7 +102,6 @@ export function soldierCost(model: Model, s: SoldierCtx, items: Item[] = s.items
     cost += w.rest * rest + w.rotation * rotation + w.consecutiveHard * consecutive;
   }
 
-  if (model.input.options.preferStayForDuty) cost -= STAY_BONUS * c.stay;
   return cost;
 }
 

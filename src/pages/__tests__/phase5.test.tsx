@@ -77,6 +77,15 @@ describe('Εξοδούχοι / Αδειούχοι page', () => {
     expect(await screen.findByText(/Εξοδούχος με υπηρεσία/)).toBeInTheDocument();
   });
 
+  it('flags an Αδειούχος who has a duty that day', async () => {
+    const { soldiers, duty } = await seed();
+    await db.assignments.add(makeAssignment(soldiers[1], duty, today));
+    const { user } = renderApp(`/exits?view=day&date=${today}`);
+    const group = await screen.findByRole('radiogroup', { name: 'Βήτα Δοκιμαστικός: χαρακτηρισμός' });
+    await user.click(within(group).getByRole('radio', { name: 'Α' }));
+    expect(await screen.findByText(/Αδειούχος με υπηρεσία/)).toBeInTheDocument();
+  });
+
   it('applies a suggested selection', async () => {
     const { soldiers, duty } = await seed();
     await db.assignments.add(makeAssignment(soldiers[2], duty, today));
@@ -87,10 +96,11 @@ describe('Εξοδούχοι / Αδειούχοι page', () => {
     await user.clear(count);
     await user.type(count, '2');
     expect(await within(dialog).findByText(/Αδειούχοι 2\/2/)).toBeInTheDocument();
-    await user.click(await within(dialog).findByRole('button', { name: 'Εφαρμογή (3)' }));
-    await waitFor(async () => expect(await db.exitRecords.count()).toBe(3));
+    // The soldier on duty is never proposed as Αδειούχος.
+    await user.click(await within(dialog).findByRole('button', { name: 'Εφαρμογή (2)' }));
+    await waitFor(async () => expect(await db.exitRecords.count()).toBe(2));
     const byId = new Map((await db.exitRecords.toArray()).map((r) => [r.soldierId, r.status]));
-    expect(byId.get(soldiers[2].id)).toBe('stay');
+    expect(byId.has(soldiers[2].id)).toBe(false);
     expect([...byId.values()].filter((s) => s === 'stay')).toHaveLength(2);
     expect(await getSetting('staysPerDay', 0, db)).toBe(2);
   });

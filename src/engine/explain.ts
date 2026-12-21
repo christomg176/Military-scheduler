@@ -20,7 +20,7 @@ const slotIs: Record<CountKey, (s: { difficulty: number; isNight: boolean; isWee
 
 /** The soldier as if never absent: separates "cannot do this kind" from "was away". */
 function ignoringAbsence(s: SoldierCtx): SoldierCtx {
-  return { ...s, blockedDays: new Map(), exitDays: new Set(), restrictedDays: new Set() };
+  return { ...s, blockedDays: new Map(), exitDays: new Set(), stayDays: new Set(), restrictedDays: new Set() };
 }
 
 function fmt(n: number): string {
@@ -82,8 +82,8 @@ function unavailabilityText(model: Model, s: SoldierCtx): string[] {
   for (let d = model.firstDay; d <= model.lastDay; d++) {
     const t = s.blockedDays.get(d);
     if (t) byType.set(t, (byType.get(t) ?? 0) + 1);
+    else if (s.stayDays.has(d)) stayDays++;
     else if (s.exitDays.has(d)) exitDays++;
-    if (s.stayDays.has(d)) stayDays++;
   }
   if (byType.size) {
     const total = [...byType.values()].reduce((a, b) => a + b, 0);
@@ -91,7 +91,7 @@ function unavailabilityText(model: Model, s: SoldierCtx): string[] {
     out.push(`Μη διαθέσιμος ${total} από ${model.periodDays} ημέρες (${kinds}): αναλογικά λιγότερες υπηρεσίες.`);
   }
   if (exitDays && model.input.options.exitBlocksDuty) out.push(`Εξοδούχος ${exitDays} ${exitDays === 1 ? 'ημέρα' : 'ημέρες'}: χωρίς υπηρεσία εκείνες τις ημέρες.`);
-  if (stayDays && model.input.options.preferStayForDuty) out.push(`Αδειούχος ${stayDays} ${stayDays === 1 ? 'ημέρα' : 'ημέρες'}: προτιμάται για υπηρεσίες εκείνες τις ημέρες.`);
+  if (stayDays) out.push(`Αδειούχος ${stayDays} ${stayDays === 1 ? 'ημέρα' : 'ημέρες'}: χωρίς υπηρεσία εκείνες τις ημέρες.`);
   return out;
 }
 
