@@ -245,3 +245,37 @@ export type ExitRecord = z.infer<typeof exitRecordSchema>;
 export type SchedulingHistory = z.infer<typeof schedulingHistorySchema>;
 export type AppSetting = z.infer<typeof appSettingSchema>;
 export type ActivityLog = z.infer<typeof activityLogSchema>;
+
+// ---------- Input schemas (what forms and imports submit) ----------
+
+const systemFields = { id: true, createdAt: true, updatedAt: true, deletedAt: true } as const;
+
+export const soldierInputSchema = soldierSchema.omit(systemFields).superRefine((s, ctx) => {
+  const clash = s.eligibleDutyIds.filter((d) => s.excludedDutyIds.includes(d));
+  if (clash.length) {
+    ctx.addIssue({ code: 'custom', path: ['excludedDutyIds'], message: 'Μια υπηρεσία δεν μπορεί να είναι ταυτόχρονα επιτρεπτή και αποκλεισμένη.' });
+  }
+});
+
+export const dutyInputSchema = dutySchema.omit(systemFields).superRefine((d, ctx) => {
+  const clash = d.eligibleSoldierIds.filter((s) => d.excludedSoldierIds.includes(s));
+  if (clash.length) {
+    ctx.addIssue({ code: 'custom', path: ['excludedSoldierIds'], message: 'Ένας στρατιώτης δεν μπορεί να είναι ταυτόχρονα επιτρεπτός και αποκλεισμένος.' });
+  }
+});
+
+export const qualificationInputSchema = qualificationSchema.omit(systemFields);
+
+export type SoldierInput = z.infer<typeof soldierInputSchema>;
+export type DutyInput = z.infer<typeof dutyInputSchema>;
+export type QualificationInput = z.infer<typeof qualificationInputSchema>;
+
+/** Maps Zod issues to { "field.path": "message" } for forms. First message per field wins. */
+export function issuesToFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.join('.') || '_';
+    if (!(key in out)) out[key] = issue.message;
+  }
+  return out;
+}

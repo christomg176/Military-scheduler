@@ -4,6 +4,9 @@ export const el = {
   appSubtitle: 'Έξυπνος προγραμματισμός υπηρεσιών',
   nav: {
     dashboard: 'Αρχική',
+    soldiers: 'Στρατιώτες',
+    duties: 'Υπηρεσίες',
+    qualifications: 'Προσόντα',
     settings: 'Ρυθμίσεις',
     menu: 'Μενού',
     close: 'Κλείσιμο',
@@ -85,4 +88,20 @@ export const el = {
     appSettings: 'Ρυθμίσεις εφαρμογής',
     activityLog: 'Αρχείο δραστηριότητας',
   },
+  availability: {
+    available: 'Διαθέσιμος',
+    unavailable: 'Μη διαθέσιμος',
+    leave: 'Σε άδεια',
+    medical: 'Αναρρωτική άδεια',
+    absence: 'Απουσία',
+    restricted: 'Προσωρινός περιορισμός',
+    other: 'Άλλη απουσία',
+  },
+  status: {
+    active: 'Ενεργός',
+    inactive: 'Ανενεργός',
+    deleted: 'Διαγραμμένος',
+  },
+  difficulty: ['Πολύ εύκολη', 'Εύκολη', 'Μέτρια', 'Δύσκολη', 'Πολύ δύσκολη'],
+  importance: ['Πολύ χαμηλή', 'Χαμηλή', 'Μέτρια', 'Υψηλή', 'Πολύ υψηλή'],
 } as const;

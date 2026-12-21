@@ -16,7 +16,7 @@ export type SlotDuty = Pick<
   | 'isNight'
   | 'isWeekend'
   | 'recurrence'
-> & { deletedAt?: string | null };
+> & { deletedAt?: string | null; isTemplate?: boolean };
 
 /** One concrete occurrence of a duty on a date, needing `required` soldiers. */
 export interface Slot {
@@ -103,9 +103,9 @@ export function buildSlot(duty: SlotDuty, date: string): Slot {
   };
 }
 
-/** Expands active, non-deleted duties into slots over an inclusive date range. */
+/** Expands active, non-deleted, non-template duties into slots over an inclusive date range. */
 export function expandSlots(duties: SlotDuty[], startDate: string, endDate: string): Slot[] {
-  const live = duties.filter((d) => d.isActive && !d.deletedAt);
+  const live = duties.filter((d) => d.isActive && !d.deletedAt && !d.isTemplate);
   const slots: Slot[] = [];
   for (const date of dateRange(startDate, endDate)) {
     for (const duty of live) {

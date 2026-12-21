@@ -7,11 +7,13 @@ import {
   CheckCircle2,
   Circle,
   ClipboardList,
+  ClipboardPlus,
   DatabaseBackup,
   DoorOpen,
   HeartPulse,
   Home,
   UserCheck,
+  UserPlus,
   UserX,
   Users,
 } from 'lucide-react';
@@ -41,10 +43,10 @@ export function Dashboard() {
 
   const steps = stats
     ? [
-        { done: stats.totalSoldiers > 0, label: 'Προσθέστε ή εισάγετε στρατιώτες' },
-        { done: stats.activeDuties > 0, label: 'Ενεργοποιήστε ή δημιουργήστε υπηρεσίες' },
+        { done: stats.totalSoldiers > 0, label: 'Προσθέστε στρατιώτες', to: '/soldiers' },
+        { done: stats.activeDuties > 0, label: 'Ενεργοποιήστε ή δημιουργήστε υπηρεσίες', to: '/duties' },
         { done: stats.totalAssignments > 0, label: 'Δημιουργήστε το πρώτο πρόγραμμα υπηρεσιών' },
-        { done: !!lastBackupAt, label: 'Κρατήστε αντίγραφο ασφαλείας' },
+        { done: !!lastBackupAt, label: 'Κρατήστε αντίγραφο ασφαλείας', to: '/settings' },
       ]
     : [];
 
@@ -102,7 +104,11 @@ export function Dashboard() {
               {steps.map((s) => (
                 <li key={s.label} className="flex items-center gap-2">
                   {s.done ? <CheckCircle2 className="h-4 w-4 text-brand-600" aria-label="Ολοκληρώθηκε" /> : <Circle className="h-4 w-4 text-slate-300" aria-label="Εκκρεμεί" />}
-                  <span className={s.done ? 'text-slate-400 line-through' : ''}>{s.label}</span>
+                  {s.to && !s.done ? (
+                    <Link to={s.to} className="text-brand-700 hover:underline dark:text-brand-300">{s.label}</Link>
+                  ) : (
+                    <span className={s.done ? 'text-slate-400 line-through' : ''}>{s.label}</span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -110,10 +116,16 @@ export function Dashboard() {
 
           <Card title={t.quickActions}>
             <div className="flex flex-wrap gap-2">
-              <Link to="/settings" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                <DatabaseBackup className="h-4 w-4" aria-hidden />
-                {el.settings.backup}
-              </Link>
+              {[
+                { to: '/soldiers?new=1', label: 'Νέος στρατιώτης', icon: UserPlus },
+                { to: '/duties?new=1', label: 'Νέα υπηρεσία', icon: ClipboardPlus },
+                { to: '/settings', label: el.settings.backup, icon: DatabaseBackup },
+              ].map(({ to, label, icon: Icon }) => (
+                <Link key={to} to={to} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                  <Icon className="h-4 w-4" aria-hidden />
+                  {label}
+                </Link>
+              ))}
             </div>
           </Card>
 

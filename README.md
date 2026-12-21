@@ -33,7 +33,7 @@ Browser data can be lost if site data is cleared. Use **Ρυθμίσεις → �
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
-2. Personnel & duties
+2. ✅ Personnel & duties
 3. Scheduling engine
 4. Schedule editing
 5. Availability, Εξοδούχοι/Μαδιούχοι, replacements
