@@ -74,7 +74,7 @@ export interface EngineOptions {
   lookbackDays: number;
   /** An Εξοδούχος cannot take a duty touching their exit day. */
   exitBlocksDuty: boolean;
-  /** Soldiers marked Μαδιούχος on a day get a small preference for that day's duties. */
+  /** Soldiers marked Αδειούχος on a day get a small preference for that day's duties. */
   preferStayForDuty: boolean;
   /** false = only evaluate the existing assignments (fairness report), never add. */
   generate: boolean;

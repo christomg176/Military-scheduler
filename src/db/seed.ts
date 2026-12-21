@@ -80,10 +80,12 @@ export function buildDefaultFairness(): FairnessSetting[] {
 export const DEFAULT_APP_SETTINGS = {
   /** An Εξοδούχος cannot receive a duty that overlaps their exit day. */
   exitBlocksDuty: true,
-  /** Prefer Μαδιούχοι (soldiers staying in camp) when filling duties. */
+  /** Prefer Αδειούχοι (soldiers staying in camp) when filling duties. */
   preferStayForDuty: true,
   /** Default historical lookback for fairness, in days (0 = ignore history). */
   lookbackDays: 30,
+  /** How many Αδειούχοι (soldiers staying in camp) a day needs; used by the suggested selection. */
+  staysPerDay: 0,
 } as const;
 
 export async function seedDatabase(tx: Transaction): Promise<void> {

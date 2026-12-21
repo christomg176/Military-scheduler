@@ -4,7 +4,7 @@ import type { FairnessCriterion } from '../validation/schemas';
 
 export const CRITERIA: FairnessCriterion[] = ['total', 'difficult', 'easy', 'night', 'weekend', 'weekday', 'rest', 'rotation', 'consecutiveHard', 'history'];
 
-/** Preference for Μαδιούχοι, in the same units as one criterion's marginal cost. */
+/** Preference for Αδειούχοι, in the same units as one criterion's marginal cost. */
 export const STAY_BONUS = 0.3;
 
 /** Scales weights to sum to 1. Negative/NaN become 0; all-zero stays all-zero. */

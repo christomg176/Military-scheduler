@@ -7,7 +7,7 @@ import { useAllDuties, useAllSoldiers } from '../../hooks/useData';
 import { el } from '../../i18n/el';
 import { cn } from '../../lib/cn';
 import { conflictTitle } from '../../lib/conflicts';
-import { addDaysIso, addMonthsIso, dateRange, endOfMonthIso, formatDateEl, formatDateTimeEl, isWeekendDate, startOfMonthIso, startOfWeekIso, todayIso } from '../../lib/dates';
+import { addDaysIso, addMonthsIso, dateRange, endOfMonthIso, formatDateEl, formatDateTimeEl, isIsoDate, isWeekendDate, startOfMonthIso, startOfWeekIso, todayIso } from '../../lib/dates';
 import { scoreTone } from '../../lib/score';
 import { auditPeriod, finalizePeriod, removeAssignments, setLocked, unfinalizePeriods } from '../../services/editing';
 import type { RegenScope } from '../../services/regeneration';
@@ -38,7 +38,6 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'fairness', label: 'Δικαιοσύνη' },
 ];
 const WEEK_HEAD = ['Δευ', 'Τρι', 'Τετ', 'Πεμ', 'Παρ', 'Σαβ', 'Κυρ'];
-const isIsoDate = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
 function rangeFor(view: View, anchor: string): [string, string] {
   if (view === 'day') return [anchor, anchor];

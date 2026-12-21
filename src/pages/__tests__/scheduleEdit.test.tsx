@@ -79,6 +79,8 @@ describe('schedule editing', () => {
     await user.click(within(dialog).getByRole('button', { name: /Ξεκλείδωμα/ }));
     await waitFor(async () => expect((await db.assignments.get(a.id))?.isLocked).toBe(false));
     dialog = screen.getByRole('dialog', { name: 'Ανάθεση' });
+    // The dialog re-renders from the live query a moment after the write.
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Διαγραφή/ })).toBeEnabled());
     await user.click(within(dialog).getByRole('button', { name: /Διαγραφή/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Ναι, διαγραφή' }));
     await waitFor(async () => expect(await db.assignments.get(a.id)).toBeUndefined());
@@ -94,6 +96,28 @@ describe('schedule editing', () => {
     await user.click(within(dialog).getByRole('button', { name: /Αλλαγή στρατιώτη/ }));
     dialog = await screen.findByRole('dialog', { name: 'Αλλαγή στρατιώτη' });
     await user.click(await within(dialog).findByRole('radio', { name: /Γάμμα Δοκιμαστικός/ }));
+    // Recorded as a replacement by default, with the chosen reason.
+    await user.click(within(dialog).getByRole('button', { name: 'Ασθένεια' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Έγκριση αντικατάστασης' }));
+    await waitFor(async () => expect((await db.assignments.get(a.id))?.soldierId).toBe(soldiers[2].id));
+    expect(await db.replacements.toArray()).toEqual([expect.objectContaining({ originalSoldierId: soldiers[0].id, replacementSoldierId: soldiers[2].id, reason: 'Ασθένεια' })]);
+
+    // Unticking the box makes it a plain correction (no replacement record).
+    await user.click(await within(await table()).findByRole('button', { name: 'Γάμμα Δοκιμαστικός' }));
+    dialog = await screen.findByRole('dialog', { name: 'Ανάθεση' });
+    await user.click(within(dialog).getByRole('button', { name: /Αλλαγή στρατιώτη/ }));
+    dialog = await screen.findByRole('dialog', { name: 'Αλλαγή στρατιώτη' });
+    await user.click(await within(dialog).findByRole('radio', { name: /Βήτα Δοκιμαστικός/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /Καταγραφή ως αντικατάσταση/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Αλλαγή' }));
+    await waitFor(async () => expect((await db.assignments.get(a.id))?.soldierId).toBe(soldiers[1].id));
+    expect(await db.replacements.count()).toBe(1);
+    await user.click(await within(await table()).findByRole('button', { name: 'Βήτα Δοκιμαστικός' }));
+    dialog = await screen.findByRole('dialog', { name: 'Ανάθεση' });
+    await user.click(within(dialog).getByRole('button', { name: /Αλλαγή στρατιώτη/ }));
+    dialog = await screen.findByRole('dialog', { name: 'Αλλαγή στρατιώτη' });
+    await user.click(await within(dialog).findByRole('radio', { name: /Γάμμα Δοκιμαστικός/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /Καταγραφή ως αντικατάσταση/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Αλλαγή' }));
     await waitFor(async () => expect((await db.assignments.get(a.id))?.soldierId).toBe(soldiers[2].id));
 

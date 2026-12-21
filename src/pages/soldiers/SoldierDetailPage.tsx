@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, Pencil, RotateCcw, Trash2, UserCheck, UserX } from 'lucide-react';
+import { ArrowLeft, Lock, Pencil, Plus, RotateCcw, Trash2, UserCheck, UserX } from 'lucide-react';
 import { db } from '../../db/schema';
 import { WEEKDAY_SHORT, WEEK_ORDER } from '../../db/repositories/duties';
+import { deleteAvailability } from '../../db/repositories/availability';
 import { deleteSoldier, restoreSoldier, setSoldierStatus } from '../../db/repositories/soldiers';
-import { useAllDuties, useQualifications, useTodayAvailability } from '../../hooks/useData';
+import { useAllDuties, useAllSoldiers, useQualifications, useTodayAvailability } from '../../hooks/useData';
 import { el } from '../../i18n/el';
-import { formatDateEl } from '../../lib/dates';
+import { addDaysIso, formatDateEl, todayIso } from '../../lib/dates';
+import { EXIT_LABEL, soldierExitRecords } from '../../services/exits';
 import { computeSoldierStats } from '../../services/soldierStats';
 import { toast } from '../../state/toast';
 import { Badge } from '../../ui/components/Badge';
@@ -16,6 +18,8 @@ import { Card } from '../../ui/components/Card';
 import { ConfirmDialog } from '../../ui/components/ConfirmDialog';
 import { PageHeader } from '../../ui/components/PageHeader';
 import { SoldierForm } from './SoldierForm';
+import { AvailabilityForm } from '../availability/AvailabilityForm';
+import type { Availability } from '../../validation/schemas';
 
 const SOURCE_LABEL = { auto: 'Αυτόματη', manual: 'Χειροκίνητη', import: 'Εισαγωγή', replacement: 'Αντικατάσταση' } as const;
 
@@ -37,6 +41,11 @@ export function SoldierDetailPage() {
   const duties = useAllDuties();
   const qualifications = useQualifications();
   const todayAvail = useTodayAvailability();
+  const allSoldiers = useAllSoldiers();
+  const availability = useLiveQuery(async () => (await db.availability.where('soldierId').equals(id).filter((a) => !a.deletedAt).toArray()).sort((a, b) => b.startDate.localeCompare(a.startDate)), [id]);
+  const exits = useLiveQuery(() => soldierExitRecords(db, id), [id]);
+  const replacements = useLiveQuery(() => db.replacements.filter((r) => r.originalSoldierId === id || r.replacementSoldierId === id).toArray(), [id]);
+  const [availEditing, setAvailEditing] = useState<{ record: Availability | null } | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -150,6 +159,66 @@ export function SoldierDetailPage() {
         </Card>
       </div>
 
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card
+          title="Άδειες & απουσίες"
+          actions={!soldier.deletedAt && <Button size="sm" variant="secondary" onClick={() => setAvailEditing({ record: null })}><Plus className="h-4 w-4" aria-hidden /> Νέα</Button>}
+        >
+          {availability && availability.length > 0 ? (
+            <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+              {availability.slice(0, 8).map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span>
+                    <Badge tone={r.type === 'restricted' ? 'amber' : 'red'}>{el.availability[r.type]}</Badge>{' '}
+                    {formatDateEl(r.startDate, 'dd/MM/yyyy')}{r.endDate !== r.startDate && ` – ${formatDateEl(r.endDate, 'dd/MM/yyyy')}`}
+                    {r.reason && <span className="text-slate-500"> · {r.reason}</span>}
+                  </span>
+                  <span className="flex gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => setAvailEditing({ record: r })} aria-label={`Επεξεργασία ${el.availability[r.type]} ${formatDateEl(r.startDate, 'dd/MM')}`}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" onClick={() => void deleteAvailability(r.id).then(() => toast.success('Η εγγραφή διαγράφηκε.'))} aria-label={`Διαγραφή ${el.availability[r.type]} ${formatDateEl(r.startDate, 'dd/MM')}`}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500">Καμία άδεια ή απουσία.</p>
+          )}
+          {availability && availability.length > 8 && <Link to="/availability" className="mt-2 inline-block text-sm text-brand-700 hover:underline">Όλες ({availability.length})</Link>}
+        </Card>
+
+        <Card title="Εξοδούχος / Αδειούχος">
+          {(() => {
+            const since = addDaysIso(todayIso(), -29);
+            const recent = (exits ?? []).filter((e) => e.date >= since && e.date <= todayIso());
+            const replacedOthers = (replacements ?? []).filter((r) => r.replacementSoldierId === id).length;
+            const wasReplaced = (replacements ?? []).filter((r) => r.originalSoldierId === id).length;
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                  {[
+                    ['Εξοδούχος (30 ημ.)', recent.filter((e) => e.status === 'exit').length],
+                    ['Αδειούχος (30 ημ.)', recent.filter((e) => e.status === 'stay').length],
+                    ['Αντικατέστησε', replacedOthers],
+                    ['Αντικαταστάθηκε', wasReplaced],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/50">
+                      <div className="text-xl font-semibold tabular-nums">{value}</div>
+                      <div className="text-xs text-slate-500">{label}</div>
+                    </div>
+                  ))}
+                </div>
+                {exits && exits.length > 0 && (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Τελευταία: {exits.slice(0, 5).map((e) => `${formatDateEl(e.date, 'dd/MM')} ${EXIT_LABEL[e.status]}`).join(' · ')}
+                  </p>
+                )}
+                <Link to="/exits" className="mt-2 inline-block text-sm text-brand-700 hover:underline dark:text-brand-300">Εξοδούχοι / Αδειούχοι</Link>
+              </>
+            );
+          })()}
+        </Card>
+      </div>
+
       <Card title={`Ιστορικό υπηρεσιών (${assignments?.length ?? 0})`} className="mt-6">
         {assignments && assignments.length > 0 ? (
           <div className="overflow-x-auto">
@@ -194,6 +263,7 @@ export function SoldierDetailPage() {
       </Card>
 
       {editing && <SoldierForm soldier={soldier} onClose={() => setEditing(false)} />}
+      {availEditing && allSoldiers && <AvailabilityForm record={availEditing.record} draft={{ soldierId: soldier.id }} soldiers={allSoldiers} onClose={() => setAvailEditing(null)} />}
       <ConfirmDialog
         open={confirmDelete}
         title="Διαγραφή στρατιώτη"

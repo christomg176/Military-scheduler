@@ -192,7 +192,7 @@ export const replacementSchema = z.object({
   createdAt: isoDateTime,
 });
 
-/** exit = Εξοδούχος, stay = Μαδιούχος (stays inside the camp). */
+/** exit = Εξοδούχος, stay = Αδειούχος (stays inside the camp). */
 export const exitStatus = z.enum(['exit', 'stay']);
 
 export const exitRecordSchema = z.object({
@@ -281,9 +281,14 @@ export const dutyInputSchema = dutySchema.omit(systemFields).superRefine((d, ctx
 
 export const qualificationInputSchema = qualificationSchema.omit(systemFields);
 
+export const availabilityInputSchema = availabilitySchema.omit(systemFields).superRefine((a, ctx) => {
+  if (a.endDate < a.startDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Η λήξη πρέπει να είναι ίδια ή μετά την έναρξη.' });
+});
+
 export type SoldierInput = z.infer<typeof soldierInputSchema>;
 export type DutyInput = z.infer<typeof dutyInputSchema>;
 export type QualificationInput = z.infer<typeof qualificationInputSchema>;
+export type AvailabilityInput = z.infer<typeof availabilityInputSchema>;
 
 /** Maps Zod issues to { "field.path": "message" } for forms. First message per field wins. */
 export function issuesToFieldErrors(error: z.ZodError): Record<string, string> {

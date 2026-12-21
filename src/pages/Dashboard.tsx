@@ -22,8 +22,9 @@ import {
 import { db } from '../db/schema';
 import { getSetting } from '../db/settings';
 import { el } from '../i18n/el';
-import { formatDateEl, formatDateTimeEl, todayIso } from '../lib/dates';
+import { addDaysIso, formatDateEl, formatDateTimeEl, todayIso } from '../lib/dates';
 import { getDashboardStats } from '../services/dashboard';
+import { assignmentsNeedingReplacement } from '../services/replacements';
 import { Card } from '../ui/components/Card';
 import { PageHeader } from '../ui/components/PageHeader';
 import { StatCard } from '../ui/components/StatCard';
@@ -39,6 +40,7 @@ export function Dashboard() {
     return { at, old: !at || Date.now() - new Date(at).getTime() > WEEK_MS };
   }, []);
   const lastBackupAt = backup?.at;
+  const needReplacement = useLiveQuery(async () => (await assignmentsNeedingReplacement(db, today, addDaysIso(today, 6))).length, [today]);
 
   const hasData = !!stats && (stats.totalSoldiers > 0 || stats.totalAssignments > 0);
   const backupStale = !!backup?.old && hasData;
@@ -65,6 +67,16 @@ export function Dashboard() {
           <Link to="/settings" className="font-medium underline">
             {el.settings.exportBackup}
           </Link>
+        </div>
+      )}
+
+      {!!needReplacement && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" role="status">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" aria-hidden />
+            {needReplacement === 1 ? '1 υπηρεσία των επόμενων 7 ημερών χρειάζεται αντικατάσταση.' : `${needReplacement} υπηρεσίες των επόμενων 7 ημερών χρειάζονται αντικατάσταση.`}
+          </span>
+          <Link to="/replacements" className="font-medium underline">Αντικαταστάσεις</Link>
         </div>
       )}
 

@@ -14,6 +14,7 @@ import type { Assignment, Duty, Soldier } from '../../../validation/schemas';
 import { CandidateList } from './CandidateList';
 import { ConflictNotice } from './ConflictNotice';
 import { conflictItems, useEditRunner } from './useEditRunner';
+import { ReplacementReason } from '../../replacements/ReplacementReason';
 
 type Mode = 'details' | 'change' | 'move' | 'swap';
 
@@ -153,6 +154,8 @@ function PanelFooter({ onBack, children }: { onBack: () => void; children: React
 
 function ChangePanel({ assignment: a, range, where, onBack, onClose }: Props & { where: string; onBack: () => void }) {
   const [soldierId, setSoldierId] = useState<string | null>(null);
+  const [asReplacement, setAsReplacement] = useState(true);
+  const [reason, setReason] = useState('');
   const runner = useEditRunner(onClose);
   const candidates = useLiveQuery(() => rankCandidates(db, { dutyId: a.dutyId, date: a.date, assignmentId: a.id }, range), [a.id, a.dutyId, a.date, range.from, range.to]);
   const list = candidates?.filter((c) => c.soldierId !== a.soldierId);
@@ -171,10 +174,21 @@ function ChangePanel({ assignment: a, range, where, onBack, onClose }: Props & {
           runner.reset();
         }}
       />
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 accent-brand-700" checked={asReplacement} onChange={(e) => setAsReplacement(e.target.checked)} />
+        <span>
+          Καταγραφή ως αντικατάσταση
+          <span className="block text-xs text-slate-500">Μπαίνει στο ιστορικό αντικαταστάσεων με την αιτία. Αποεπιλέξτε για απλή διόρθωση λάθους.</span>
+        </span>
+      </label>
+      {asReplacement && <ReplacementReason value={reason} onChange={setReason} />}
       <ConflictNotice items={items} acknowledged={runner.ack} onAcknowledge={runner.setAck} />
       <PanelFooter onBack={onBack}>
-        <Button disabled={!soldierId || runner.busy || (items.length > 0 && !runner.ack)} onClick={() => soldierId && void runner.run((opts) => changeSoldier(db, a.id, soldierId, opts), `Η θέση δόθηκε στον/στην ${chosen?.name ?? ''}.`)}>
-          Αλλαγή
+        <Button
+          disabled={!soldierId || runner.busy || (items.length > 0 && !runner.ack)}
+          onClick={() => soldierId && void runner.run((opts) => changeSoldier(db, a.id, soldierId, asReplacement ? { ...opts, replacement: { reason } } : opts), `Η θέση δόθηκε στον/στην ${chosen?.name ?? ''}.`)}
+        >
+          {asReplacement ? 'Έγκριση αντικατάστασης' : 'Αλλαγή'}
         </Button>
       </PanelFooter>
     </div>

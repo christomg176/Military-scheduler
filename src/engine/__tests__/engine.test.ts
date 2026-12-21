@@ -216,7 +216,7 @@ describe('engine: hard constraints', () => {
   });
 });
 
-describe('engine: exits (Εξοδούχοι / Μαδιούχοι)', () => {
+describe('engine: exits (Εξοδούχοι / Αδειούχοι)', () => {
   it('an Εξοδούχος gets no duty on the exit day when the rule is on', () => {
     const input = makeInput({ soldiers: soldiers(2), exits: [{ soldierId: 's01', date: '2026-01-07', status: 'exit' }] });
     const r = run(input);
@@ -228,7 +228,7 @@ describe('engine: exits (Εξοδούχοι / Μαδιούχοι)', () => {
     expect(run(input).assignments).toHaveLength(7);
   });
 
-  it('Μαδιούχοι are preferred for that day', () => {
+  it('Αδειούχοι are preferred for that day', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const input = makeInput({ startDate: '2026-01-05', endDate: '2026-01-05', soldiers: soldiers(3), exits: [{ soldierId: 's03', date: '2026-01-05', status: 'stay' }], options: { seed } });
       expect(run(input).assignments[0].soldierId).toBe('s03');

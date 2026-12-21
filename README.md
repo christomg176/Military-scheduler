@@ -58,13 +58,20 @@ On **Πρόγραμμα** (day and week views), click a name to open the assignm
 
 Database schema v2 adds the `finalizedPeriods` table. Older backups still restore.
 
+## Attendance: leave, Εξοδούχοι / Αδειούχοι, replacements
+
+- **Άδειες & απουσίες** (list and month calendar): leave, medical leave, absences and temporary restrictions. An absence blocks every duty on those days; a temporary restriction only blocks night and difficult (4–5) duties. When you save one, the form lists the soldier's duties it now blocks.
+- **Εξοδούχοι / Αδειούχοι** (day, week and history views): one mark per soldier per day. **Πρόταση…** suggests a fair selection. Soldiers on duty are Αδειούχοι; soldiers on leave get no mark; the remaining Αδειούχοι places go to whoever has been Αδειούχος least recently. Nothing is saved until **Εφαρμογή**. The rules are in Settings → Κανόνες προγραμματισμού: an Εξοδούχος gets no duty that day (hard rule, on by default); Αδειούχοι are slightly preferred for duties; Αδειούχοι needed per day.
+- **Αντικαταστάσεις**: lists upcoming duties whose soldier can no longer do them, with candidates ranked by fairness. On approval the change is saved with its reason in the replacement history, and undo removes that record as well. In the schedule, «Αλλαγή στρατιώτη» is recorded as a replacement by default; untick the box to save it as a plain correction instead.
+- **Ιστορικό**: the full activity log (filterable), every schedule generation with its fairness score, and every finalization.
+
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
 2. ✅ Personnel & duties
 3. ✅ Scheduling engine, Νέο πρόγραμμα wizard, schedule views, fairness criteria & report
 4. ✅ Schedule editing: manual edits, overrides, locks, partial regeneration with diff, undo/redo, finalization
-5. Availability, Εξοδούχοι/Μαδιούχοι, replacements
+5. ✅ Availability, Εξοδούχοι/Αδειούχοι, replacements, history
 6. Excel/PDF import & export
 7. Analytics
 8. PWA/offline finalization

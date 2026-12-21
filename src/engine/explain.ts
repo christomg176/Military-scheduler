@@ -91,7 +91,7 @@ function unavailabilityText(model: Model, s: SoldierCtx): string[] {
     out.push(`Μη διαθέσιμος ${total} από ${model.periodDays} ημέρες (${kinds}): αναλογικά λιγότερες υπηρεσίες.`);
   }
   if (exitDays && model.input.options.exitBlocksDuty) out.push(`Εξοδούχος ${exitDays} ${exitDays === 1 ? 'ημέρα' : 'ημέρες'}: χωρίς υπηρεσία εκείνες τις ημέρες.`);
-  if (stayDays && model.input.options.preferStayForDuty) out.push(`Μαδιούχος ${stayDays} ${stayDays === 1 ? 'ημέρα' : 'ημέρες'}: προτιμάται για υπηρεσίες εκείνες τις ημέρες.`);
+  if (stayDays && model.input.options.preferStayForDuty) out.push(`Αδειούχος ${stayDays} ${stayDays === 1 ? 'ημέρα' : 'ημέρες'}: προτιμάται για υπηρεσίες εκείνες τις ημέρες.`);
   return out;
 }
 

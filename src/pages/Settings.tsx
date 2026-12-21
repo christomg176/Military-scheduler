@@ -5,7 +5,10 @@ import { logActivity } from '../db/activity';
 import { clearUndo } from '../state/undo';
 import { backupFileName, clearAllData, exportBackup, parseBackup, restoreBackup, type Backup, type TableCounts } from '../db/backup';
 import { DB_SCHEMA_VERSION, TABLE_NAMES, db } from '../db/schema';
+import { DEFAULT_APP_SETTINGS } from '../db/seed';
 import { getSetting, setSetting } from '../db/settings';
+import { loadSchedulingRules } from '../services/scheduling';
+import { NumberField, Toggle } from '../ui/components/form';
 import { el } from '../i18n/el';
 import { formatDateTimeEl } from '../lib/dates';
 import { downloadJson } from '../lib/download';
@@ -177,6 +180,51 @@ function BackupCard() {
   );
 }
 
+function RulesCard() {
+  const rules = useLiveQuery(async () => ({ ...(await loadSchedulingRules(db)), staysPerDay: await getSetting<number>('staysPerDay', DEFAULT_APP_SETTINGS.staysPerDay) }), []);
+  // Toggles are logged; number boxes are not (they save on every keystroke).
+  const save = async (key: string, value: unknown, message?: string) => {
+    await setSetting(key, value);
+    if (message) await logActivity('schedule', message);
+  };
+  if (!rules) return <Card title="Κανόνες προγραμματισμού"><p className="text-sm text-slate-500">{el.common.loading}</p></Card>;
+  const whole = (v: number | null) => Math.max(0, Math.floor(v ?? 0));
+  return (
+    <Card title="Κανόνες προγραμματισμού">
+      <div className="space-y-4">
+        <Toggle
+          label="Ο εξοδούχος δεν παίρνει υπηρεσία"
+          hint="Αυστηρός κανόνας: δεν ανατίθεται υπηρεσία που αγγίζει την ημέρα εξόδου του. Αν απενεργοποιηθεί, ο εξοδούχος αντιμετωπίζεται όπως όλοι."
+          checked={rules.exitBlocksDuty}
+          onChange={(v) => void save('exitBlocksDuty', v, `Κανόνας «ο εξοδούχος δεν παίρνει υπηρεσία»: ${v ? 'ενεργός' : 'ανενεργός'}.`)}
+        />
+        <Toggle
+          label="Προτίμηση αδειούχων για υπηρεσίες"
+          hint="Ήπια προτίμηση: όταν δύο στρατιώτες είναι εξίσου δίκαιη επιλογή, προτιμάται όποιος είναι αδειούχος εκείνη την ημέρα."
+          checked={rules.preferStayForDuty}
+          onChange={(v) => void save('preferStayForDuty', v, `Προτίμηση αδειούχων για υπηρεσίες: ${v ? 'ενεργή' : 'ανενεργή'}.`)}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <NumberField
+            label="Ιστορικό δικαιοσύνης (ημέρες)"
+            min={0}
+            value={rules.lookbackDays}
+            onChange={(v) => void save('lookbackDays', whole(v))}
+            hint="Πόσες προηγούμενες ημέρες μετράνε στο φορτίο κάθε στρατιώτη (0 = χωρίς ιστορικό). Προεπιλογή για νέα προγράμματα και προτάσεις."
+          />
+          <NumberField
+            label="Αδειούχοι ανά ημέρα"
+            min={0}
+            value={rules.staysPerDay}
+            onChange={(v) => void save('staysPerDay', whole(v))}
+            hint="Χρησιμοποιείται στην πρόταση εξοδούχων / αδειούχων."
+          />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function DangerCard() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -232,6 +280,7 @@ export function Settings() {
             <ThemeToggle />
           </div>
         </Card>
+        <RulesCard />
         <StorageCard />
         <BackupCard />
         <DangerCard />

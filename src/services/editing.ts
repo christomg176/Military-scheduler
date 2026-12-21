@@ -4,7 +4,7 @@ import { auditAssignments, rankReplacements, VIOLATION_REASONS, type Replacement
 import { buildSlot } from '../engine/slots';
 import { addDaysIso, formatDateEl } from '../lib/dates';
 import { newId, nowIso } from '../lib/ids';
-import type { Assignment, Duty, FinalizedPeriod, Soldier } from '../validation/schemas';
+import type { Assignment, Duty, FinalizedPeriod, Replacement, Soldier } from '../validation/schemas';
 import { assignmentsBetween, finalizedOverlapping, loadEngineInput, loadFairnessSettings, loadSchedulingRules, weightsFromSettings } from './scheduling';
 
 /**
@@ -21,6 +21,8 @@ export interface Change {
   before: Assignment[];
   /** Affected rows as they became (absent = the row was deleted). */
   after: Assignment[];
+  /** Replacement records this change created (removed on undo, re-added on redo). */
+  replacements?: Replacement[];
 }
 
 export class EditError extends Error {
@@ -87,7 +89,7 @@ const sameRow = (a: Assignment, b: Assignment | undefined) => !!b && a.updatedAt
  * and that no finalized day is touched. `extra` runs in the same transaction.
  */
 async function transition(database: SchedulerDB, from: Assignment[], to: Assignment[], log: string, extra?: () => Promise<void>): Promise<void> {
-  await database.transaction('rw', [database.assignments, database.finalizedPeriods, database.activityLog, database.schedulingHistory], async () => {
+  await database.transaction('rw', [database.assignments, database.finalizedPeriods, database.activityLog, database.schedulingHistory, database.replacements], async () => {
     await assertNotFinalized(database, [...from, ...to].map((a) => a.date));
     const ids = [...new Set([...from, ...to].map((a) => a.id))];
     const current = new Map((await database.assignments.bulkGet(ids)).filter((a): a is Assignment => !!a).map((a) => [a.id, a]));
@@ -104,8 +106,12 @@ async function transition(database: SchedulerDB, from: Assignment[], to: Assignm
 
 /** Applies a change forward (redo) or backward (undo). */
 export async function applyChange(database: SchedulerDB, change: Change, direction: 'redo' | 'undo'): Promise<void> {
-  if (direction === 'undo') await transition(database, change.after, change.before, `Αναίρεση: ${change.label}.`);
-  else await transition(database, change.before, change.after, `Επανάληψη: ${change.label}.`);
+  const records = change.replacements ?? [];
+  if (direction === 'undo') {
+    await transition(database, change.after, change.before, `Αναίρεση: ${change.label}.`, records.length ? () => database.replacements.bulkDelete(records.map((r) => r.id)) : undefined);
+  } else {
+    await transition(database, change.before, change.after, `Επανάληψη: ${change.label}.`, records.length ? async () => void (await database.replacements.bulkPut(records)) : undefined);
+  }
 }
 
 /** Records a change made right now (rows are stamped with a fresh updatedAt). */
@@ -275,17 +281,42 @@ export async function addAssignment(database: SchedulerDB, p: AddInput, opts: Ed
   return commit(database, `Ανάθεση ${label(duty, p.date)}: ${soldier.fullName}${conflicts.length ? ' (παράκαμψη κανόνων)' : ''}`, [], [row]);
 }
 
+export interface ChangeSoldierOptions extends EditOptions {
+  /**
+   * Record the change as a replacement ("Αντικατάσταση"): the assignment is
+   * marked as a replacement and a row is written to the replacement history.
+   * Without it the change is a plain correction.
+   */
+  replacement?: { reason: string };
+}
+
 /** Gives an assignment to another soldier (same duty and day). */
-export async function changeSoldier(database: SchedulerDB, assignmentId: string, soldierId: string, opts: EditOptions = {}): Promise<Change> {
+export async function changeSoldier(database: SchedulerDB, assignmentId: string, soldierId: string, opts: ChangeSoldierOptions = {}): Promise<Change> {
   const row = await getRow(database, assignmentId);
   assertUnlocked([row]);
   if (row.soldierId === soldierId) throw new EditError('Ο στρατιώτης έχει ήδη αυτή την ανάθεση.');
   const soldier = await getSoldier(database, soldierId);
   await assertNotInSlot(database, soldierId, row.dutyId, row.date, [row.id]);
-  const next: Assignment = { ...row, soldierId, soldierNameSnapshot: soldier.fullName, source: 'manual', updatedAt: nowIso() };
+  const now = nowIso();
+  const next: Assignment = { ...row, soldierId, soldierNameSnapshot: soldier.fullName, source: opts.replacement ? 'replacement' : 'manual', updatedAt: now };
   const conflicts = await guardConflicts(database, [row], [next], opts);
-  next.notes = overrideNote(row.notes, conflicts);
-  return commit(database, `Αλλαγή στρατιώτη ${label(row.dutyNameSnapshot, row.date)}: ${row.soldierNameSnapshot} → ${soldier.fullName}`, [row], [next]);
+  const where = label(row.dutyNameSnapshot, row.date);
+  if (!opts.replacement) {
+    next.notes = overrideNote(row.notes, conflicts);
+    return commit(database, `Αλλαγή στρατιώτη ${where}: ${row.soldierNameSnapshot} → ${soldier.fullName}`, [row], [next]);
+  }
+  const reason = opts.replacement.reason.trim();
+  const original = (await database.soldiers.get(row.soldierId))?.fullName ?? row.soldierNameSnapshot;
+  const note = `Αντικατάσταση του/της ${original}${reason ? `: ${reason}` : ''}.`;
+  next.notes = overrideNote(row.notes ? `${row.notes}
+${note}` : note, conflicts);
+  const record: Replacement = { id: newId(), assignmentId: row.id, dutyId: row.dutyId, date: row.date, originalSoldierId: row.soldierId, replacementSoldierId: soldierId, reason, createdAt: now };
+  const text = `Αντικατάσταση ${where}: ${original} → ${soldier.fullName}${reason ? ` (${reason})` : ''}${conflicts.length ? ' (παράκαμψη κανόνων)' : ''}`;
+  const change = await commit(database, text, [row], [next], async () => {
+    await database.replacements.add(record);
+    await logActivity('replacement', `${text}.`, database);
+  });
+  return { ...change, replacements: [record] };
 }
 
 interface Plan {
