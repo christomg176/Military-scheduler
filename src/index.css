@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, 'Segoe UI', Arial, sans-serif;
+  --color-brand-50: #f0f6f2;
+  --color-brand-100: #dbeadf;
+  --color-brand-200: #b8d5c1;
+  --color-brand-300: #8bb99b;
+  --color-brand-400: #5f9875;
+  --color-brand-500: #437c5a;
+  --color-brand-600: #336347;
+  --color-brand-700: #294f3a;
+  --color-brand-800: #223f30;
+  --color-brand-900: #1c3428;
+  --color-brand-950: #0f1d16;
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
