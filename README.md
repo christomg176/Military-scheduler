@@ -22,7 +22,7 @@ npm run build      # production build into dist/
 | `src/db` | Dexie schema, versioned migrations, seed data, backup/restore |
 | `src/validation` | Zod schemas, the single source of truth for entity types |
 | `src/services` | Queries and data services used by the UI |
-| `src/state` | Zustand stores (theme, toasts) |
+| `src/state` | Zustand stores (theme, toasts, undo/redo) |
 | `src/ui` | Shared components and layout |
 | `src/pages` | Route pages |
 | `src/i18n/el.ts` | Greek UI strings |
@@ -44,12 +44,26 @@ Browser data can be lost if site data is cleared. Use **Ρυθμίσεις → �
 
 The tests check every generated schedule with an independent validator (`src/engine/__tests__/validator.ts`), plus determinism, fairness bounds and randomized scenarios. 150 soldiers × 20 duties × 31 days runs in about 3 s.
 
+## Editing a schedule
+
+On **Πρόγραμμα** (day and week views), click a name to open the assignment, or a red *Ακάλυπτη* / **+** to add someone.
+
+- **Add / change soldier**: candidates are ranked by the same fairness rules as generation. Soldiers who would break a rule are shown in red, with the reason.
+- **Move / swap**: conflicts are checked live before saving.
+- **Overrides**: an edit that breaks a hard rule needs an explicit confirmation. It is noted on the assignment and then stays flagged (⚠) as a live conflict. Conflicts are re-checked whenever the data changes, for example after a new leave record.
+- **Locks**: lock one assignment, a selection, a day, a duty or the whole period. Locked assignments cannot be edited or deleted, and generation never touches them.
+- **Αναδημιουργία**: re-creates the unlocked assignments of a selection, a day, a duty or the whole period. Fairness is judged against the whole visible week or month. A before/after diff (people, fairness score, coverage) is shown, and nothing is written until **Εφαρμογή**.
+- **Undo/redo** (Ctrl+Z / Ctrl+Y) covers every edit, regeneration and wizard save in the current session. Each change is stored as before/after snapshots and refused if the data changed in the meantime.
+- **Οριστικοποίηση**: locks the period's assignments and makes its days read-only. Lifting it unlocks only what the finalization itself locked.
+
+Database schema v2 adds the `finalizedPeriods` table. Older backups still restore.
+
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
 2. ✅ Personnel & duties
 3. ✅ Scheduling engine, Νέο πρόγραμμα wizard, schedule views, fairness criteria & report
-4. Schedule editing
+4. ✅ Schedule editing: manual edits, overrides, locks, partial regeneration with diff, undo/redo, finalization
 5. Availability, Εξοδούχοι/Μαδιούχοι, replacements
 6. Excel/PDF import & export
 7. Analytics

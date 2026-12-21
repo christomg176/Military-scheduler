@@ -14,6 +14,7 @@ const inputSchema = z.object({
   soldiers: z.array(z.object({ id: z.string().min(1), name: z.string() })),
   duties: z.array(z.object({ id: z.string().min(1), startTime: z.string(), endTime: z.string(), requiredPersonnel: z.number().int().min(1) })),
   dutyIds: z.array(z.string()),
+  slotKeys: z.array(z.string()).optional(),
   existing: z.array(z.object({ id: z.string().min(1), soldierId: z.string(), dutyId: z.string(), date: isoDate, start: z.string().min(16), end: z.string().min(16) })),
   weights: z.object({
     total: weight,

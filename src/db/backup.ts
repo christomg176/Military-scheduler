@@ -8,6 +8,7 @@ import {
   dutySchema,
   exitRecordSchema,
   fairnessSettingSchema,
+  finalizedPeriodSchema,
   qualificationSchema,
   replacementSchema,
   schedulingConstraintSchema,
@@ -31,6 +32,7 @@ const rowSchemas: Record<TableName, z.ZodType> = {
   schedulingHistory: schedulingHistorySchema,
   appSettings: appSettingSchema,
   activityLog: activityLogSchema,
+  finalizedPeriods: finalizedPeriodSchema,
 };
 
 const envelopeSchema = z.object({

@@ -1,9 +1,86 @@
+import { AlertTriangle, Lock, Plus } from 'lucide-react';
+import type { ViolationCode } from '../../engine';
 import { cn } from '../../lib/cn';
+import { conflictTitle } from '../../lib/conflicts';
 import { formatDateEl, isWeekendDate, todayIso } from '../../lib/dates';
-import type { Grid } from '../../services/scheduleView';
+import type { Grid, GridCell, GridEntry, GridRow } from '../../services/scheduleView';
+
+/** Optional editing hooks. Without them the grid is read-only (e.g. previews). */
+export interface GridInteraction {
+  onEntry?: (entry: GridEntry) => void;
+  onAdd?: (dutyId: string, date: string) => void;
+  /** Defined = selection mode: clicking an entry toggles it. */
+  selected?: ReadonlySet<string>;
+  conflicts?: ReadonlyMap<string, ViolationCode[]>;
+  /** Finalized days: nothing can be added or changed. */
+  readOnlyDates?: ReadonlySet<string>;
+}
+
+/** One person in a cell: a plain label, or a button when the grid is editable. */
+export function EntryChip({ entry, color, interaction, className }: { entry: GridEntry; color: string; interaction?: GridInteraction; className?: string }) {
+  const codes = interaction?.conflicts?.get(entry.key);
+  const selecting = !!interaction?.selected;
+  const isSelected = !!interaction?.selected?.has(entry.key);
+  const title = [entry.label, `${entry.start.slice(11)}–${entry.end.slice(11)}`, entry.locked ? 'κλειδωμένη' : '', conflictTitle(codes)].filter(Boolean).join(' · ');
+  const body = (
+    <>
+      {selecting && <input type="checkbox" readOnly checked={isSelected} tabIndex={-1} className="pointer-events-none mr-1 h-3 w-3 accent-brand-700" aria-hidden />}
+      {entry.locked && <Lock className="mr-1 inline h-3 w-3 shrink-0 text-slate-500" aria-label="κλειδωμένη" />}
+      {codes?.length ? <AlertTriangle className="mr-1 inline h-3 w-3 shrink-0 text-red-600" aria-label="σύγκρουση" /> : null}
+      <span className="truncate">{entry.label}</span>
+    </>
+  );
+  const cls = cn('flex w-full items-center rounded px-1.5 py-0.5 text-left text-xs', !!codes?.length && 'ring-1 ring-red-400', isSelected && 'ring-2 ring-brand-600', className);
+  if (!interaction?.onEntry) {
+    return (
+      <span className={cls} style={{ backgroundColor: `${color}1f` }} title={title}>
+        {body}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={cn(cls, 'hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:brightness-125')}
+      style={{ backgroundColor: `${color}1f` }}
+      title={title}
+      aria-pressed={selecting ? isSelected : undefined}
+      aria-label={`${entry.label}${entry.locked ? ', κλειδωμένη' : ''}${codes?.length ? `, ${conflictTitle(codes)}` : ''}`}
+      onClick={() => interaction.onEntry?.(entry)}
+    >
+      {body}
+    </button>
+  );
+}
+
+/** Missing / surplus markers and the add button of a cell. */
+export function CellFooter({ row, cell, interaction }: { row: GridRow; cell: GridCell; interaction?: GridInteraction }) {
+  const missing = Math.max(0, cell.required - cell.entries.length);
+  const surplus = cell.required > 0 ? Math.max(0, cell.entries.length - cell.required) : 0;
+  const canAdd = !!interaction?.onAdd && !interaction.selected && !interaction.readOnlyDates?.has(cell.date) && !row.inactive;
+  const where = `${row.name} ${formatDateEl(cell.date, 'EEE dd/MM')}`;
+  return (
+    <>
+      {missing > 0 &&
+        (canAdd ? (
+          <button type="button" onClick={() => interaction!.onAdd!(row.dutyId, cell.date)} className="flex w-full items-center gap-1 rounded border border-dashed border-red-400 px-1.5 py-0.5 text-left text-xs font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40" aria-label={`Κάλυψη θέσης: ${where}`}>
+            <Plus className="h-3 w-3" aria-hidden /> Ακάλυπτη{missing > 1 ? ` ×${missing}` : ''}
+          </button>
+        ) : (
+          <span className="block rounded border border-dashed border-red-400 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">Ακάλυπτη{missing > 1 ? ` ×${missing}` : ''}</span>
+        ))}
+      {surplus > 0 && <span className="block px-1.5 text-[11px] text-amber-700 dark:text-amber-300">+{surplus} πέραν των απαιτούμενων</span>}
+      {canAdd && missing === 0 && (
+        <button type="button" onClick={() => interaction!.onAdd!(row.dutyId, cell.date)} className="flex w-full items-center justify-center rounded px-1 py-0.5 text-slate-400 opacity-60 hover:bg-slate-100 hover:text-slate-700 hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label={`Προσθήκη στρατιώτη: ${where}`}>
+          <Plus className="h-3 w-3" aria-hidden />
+        </button>
+      )}
+    </>
+  );
+}
 
 /** Duties × dates table. Unfilled positions are marked in red. */
-export function PeriodGrid({ grid, onDateClick, caption }: { grid: Grid; onDateClick?: (date: string) => void; caption: string }) {
+export function PeriodGrid({ grid, onDateClick, caption, interaction }: { grid: Grid; onDateClick?: (date: string) => void; caption: string; interaction?: GridInteraction }) {
   const today = todayIso();
   if (grid.rows.length === 0) {
     return <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700">Δεν υπάρχουν υπηρεσίες σε αυτή την περίοδο.</p>;
@@ -24,6 +101,7 @@ export function PeriodGrid({ grid, onDateClick, caption }: { grid: Grid; onDateC
                 ) : (
                   formatDateEl(d, 'EEE dd/MM')
                 )}
+                {interaction?.readOnlyDates?.has(d) && <Lock className="ml-1 inline h-3 w-3" aria-label="οριστικοποιημένη" />}
               </th>
             ))}
           </tr>
@@ -40,20 +118,17 @@ export function PeriodGrid({ grid, onDateClick, caption }: { grid: Grid; onDateC
               </th>
               {grid.dates.map((d) => {
                 const c = r.cells[d];
-                const missing = Math.max(0, c.required - c.entries.length);
                 return (
                   <td key={d} className={cn('px-2 py-1.5', d === today && 'bg-brand-50/60 dark:bg-brand-950/20', c.required === 0 && c.entries.length === 0 && 'bg-slate-50/60 dark:bg-slate-800/20')}>
                     <ul className="space-y-0.5">
                       {c.entries.map((e) => (
-                        <li key={e.key} className="truncate rounded px-1.5 py-0.5 text-xs" style={{ backgroundColor: `${r.color}1f` }} title={`${e.label} · ${e.start.slice(11)}–${e.end.slice(11)}`}>
-                          {e.label}
+                        <li key={e.key}>
+                          <EntryChip entry={e} color={r.color} interaction={interaction} />
                         </li>
                       ))}
-                      {missing > 0 && (
-                        <li className="rounded border border-dashed border-red-400 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
-                          Ακάλυπτη{missing > 1 ? ` ×${missing}` : ''}
-                        </li>
-                      )}
+                      <li>
+                        <CellFooter row={r} cell={c} interaction={interaction} />
+                      </li>
                     </ul>
                   </td>
                 );

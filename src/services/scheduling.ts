@@ -6,7 +6,8 @@ import { DEFAULT_ENGINE_OPTIONS, runEngine, type EngineDuty, type EngineInput, t
 import { CRITERIA } from '../engine/fairness';
 import { addDaysIso, formatDateEl } from '../lib/dates';
 import { newId, nowIso } from '../lib/ids';
-import type { Assignment, Duty, FairnessSetting, SchedulingHistory, Soldier } from '../validation/schemas';
+import type { Assignment, Duty, FairnessSetting, FinalizedPeriod, SchedulingHistory, Soldier } from '../validation/schemas';
+import type { Change } from './editing';
 
 /** replace = unlocked assignments of the chosen duties in the period are regenerated; keep = only gaps are filled. */
 export type GenerationMode = 'replace' | 'keep';
@@ -106,12 +107,18 @@ export async function assignmentsBetween(database: SchedulerDB, from: string, to
   return database.assignments.where('date').between(from, to, true, true).filter((a) => !a.deletedAt).toArray();
 }
 
+/** Finalized periods that share at least one day with [from, to]. */
+export async function finalizedOverlapping(database: SchedulerDB, from: string, to: string): Promise<FinalizedPeriod[]> {
+  const rows = await database.finalizedPeriods.where('startDate').belowOrEqual(to).filter((p) => p.endDate >= from).toArray();
+  return rows.sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
 export async function existingInPeriod(database: SchedulerDB, startDate: string, endDate: string, dutyIds: string[]): Promise<{ total: number; locked: number }> {
   const rows = (await assignmentsBetween(database, startDate, endDate)).filter((a) => dutyIds.includes(a.dutyId));
   return { total: rows.length, locked: rows.filter((a) => a.isLocked).length };
 }
 
-interface InputOptions {
+export interface InputOptions {
   /** Pool of soldiers that may receive assignments. */
   soldierIds: string[];
   dutyIds: string[];
@@ -123,9 +130,20 @@ interface InputOptions {
   generate: boolean;
   /** Assignments to leave out (they are about to be replaced). */
   drop?: (a: Assignment) => boolean;
+  /** Hypothetical rows to add (used to check an edit before saving it). */
+  extra?: Assignment[];
+  /** Keep soft-deleted soldiers in the pool (conflict checks of history). */
+  includeDeletedSoldiers?: boolean;
+  /** Restrict generation to these slots (`dutyId|date`). */
+  slotKeys?: string[];
 }
 
-async function buildInput(database: SchedulerDB, o: InputOptions): Promise<EngineInput> {
+export function toExisting(a: Assignment): EngineInput['existing'][number] {
+  return { id: a.id, soldierId: a.soldierId, dutyId: a.dutyId, date: a.date, start: a.start, end: a.end, locked: a.isLocked };
+}
+
+/** Reads everything the engine needs around a period from the database. */
+export async function loadEngineInput(database: SchedulerDB, o: InputOptions): Promise<EngineInput> {
   const rules = await loadSchedulingRules(database);
   const historyFrom = addDaysIso(o.startDate, -Math.max(o.lookbackDays, CONTEXT_DAYS));
   const contextTo = addDaysIso(o.endDate, CONTEXT_DAYS);
@@ -140,16 +158,18 @@ async function buildInput(database: SchedulerDB, o: InputOptions): Promise<Engin
   ]);
   const liveQualifications = new Set(qualifications.filter((q) => !q.deletedAt).map((q) => q.id));
   const drop = o.drop ?? (() => false);
+  const extraIds = new Set((o.extra ?? []).map((a) => a.id));
 
   return {
     startDate: o.startDate,
     endDate: o.endDate,
-    soldiers: soldiers.filter((s) => pool.has(s.id) && !s.deletedAt).map(toEngineSoldier),
+    soldiers: soldiers.filter((s) => pool.has(s.id) && (o.includeDeletedSoldiers || !s.deletedAt)).map(toEngineSoldier),
     duties: duties.map((d) => toEngineDuty(d, liveQualifications)),
     dutyIds: o.dutyIds,
+    ...(o.slotKeys ? { slotKeys: o.slotKeys } : {}),
     availability: availability.filter((a) => pool.has(a.soldierId)).map(({ soldierId, startDate, endDate, type }) => ({ soldierId, startDate, endDate, type })),
     exits: exits.filter((e) => pool.has(e.soldierId)).map(({ soldierId, date, status }) => ({ soldierId, date, status })),
-    existing: assignments.filter((a) => !drop(a)).map((a) => ({ id: a.id, soldierId: a.soldierId, dutyId: a.dutyId, date: a.date, start: a.start, end: a.end, locked: a.isLocked })),
+    existing: [...assignments.filter((a) => !drop(a) && !extraIds.has(a.id)), ...(o.extra ?? [])].map(toExisting),
     weights: o.weights,
     options: {
       ...DEFAULT_ENGINE_OPTIONS,
@@ -164,13 +184,15 @@ async function buildInput(database: SchedulerDB, o: InputOptions): Promise<Engin
 
 /** Engine input for a generation run, read from the database. */
 export function buildEngineInput(database: SchedulerDB, p: GenerationParams): Promise<EngineInput> {
-  return buildInput(database, { ...p, generate: true, drop: (a) => isReplaceable(a, p) });
+  return loadEngineInput(database, { ...p, generate: true, drop: (a) => isReplaceable(a, p) });
 }
 
 export interface SaveOutcome {
   runId: string;
   added: number;
   removed: number;
+  /** For undo/redo. */
+  change: Change;
 }
 
 /**
@@ -180,17 +202,19 @@ export interface SaveOutcome {
 export async function saveGeneratedSchedule(database: SchedulerDB, p: GenerationParams, result: EngineResult): Promise<SaveOutcome> {
   const runId = newId();
   const now = nowIso();
-  let removed = 0;
-  await database.transaction('rw', [database.assignments, database.soldiers, database.duties, database.schedulingHistory, database.activityLog], async () => {
+  let doomed: Assignment[] = [];
+  let rows: Assignment[] = [];
+  await database.transaction('rw', [database.assignments, database.soldiers, database.duties, database.schedulingHistory, database.activityLog, database.finalizedPeriods], async () => {
+    const finalized = await finalizedOverlapping(database, p.startDate, p.endDate);
+    if (finalized.length) throw new Error(`Η περίοδος περιλαμβάνει οριστικοποιημένο πρόγραμμα (${formatDateEl(finalized[0].startDate, 'dd/MM')}–${formatDateEl(finalized[0].endDate, 'dd/MM/yyyy')}).`);
     if (p.mode === 'replace') {
-      const doomed = (await assignmentsBetween(database, p.startDate, p.endDate)).filter((a) => isReplaceable(a, p));
-      removed = doomed.length;
+      doomed = (await assignmentsBetween(database, p.startDate, p.endDate)).filter((a) => isReplaceable(a, p));
       await database.assignments.bulkDelete(doomed.map((a) => a.id));
     }
     const ids = [...new Set(result.assignments.map((a) => a.soldierId))];
     const soldiers = new Map((await database.soldiers.bulkGet(ids)).filter((s): s is Soldier => !!s).map((s) => [s.id, s]));
     const duties = new Map((await database.duties.bulkGet([...new Set(result.assignments.map((a) => a.dutyId))])).filter((d): d is Duty => !!d).map((d) => [d.id, d]));
-    const rows: Assignment[] = result.assignments.map((a) => ({
+    rows = result.assignments.map((a): Assignment => ({
       id: newId(),
       soldierId: a.soldierId,
       dutyId: a.dutyId,
@@ -227,14 +251,15 @@ export async function saveGeneratedSchedule(database: SchedulerDB, p: Generation
         unfilled: result.unfilled.length,
         warnings: result.warnings,
         stats: result.stats,
-        removed,
+        removed: doomed.length,
       },
       summary,
     };
     await database.schedulingHistory.add(history);
     await logActivity('schedule', `Πρόγραμμα ${formatDateEl(p.startDate, 'dd/MM')}–${formatDateEl(p.endDate, 'dd/MM/yyyy')}: ${summary}.`, database);
   });
-  return { runId, added: result.assignments.length, removed };
+  const label = `Πρόγραμμα ${formatDateEl(p.startDate, 'dd/MM')}–${formatDateEl(p.endDate, 'dd/MM/yyyy')}`;
+  return { runId, added: rows.length, removed: doomed.length, change: { label, before: doomed, after: rows } };
 }
 
 /**
@@ -252,6 +277,6 @@ export async function buildFairnessReport(database: SchedulerDB, startDate: stri
   const holding = new Set(inPeriod.map((a) => a.soldierId));
   const soldierIds = soldiers.filter((s) => !s.deletedAt && (s.status === 'active' || holding.has(s.id))).map((s) => s.id);
   const dutyIds = duties.filter((d) => d.isActive && !d.deletedAt && !d.isTemplate).map((d) => d.id);
-  const input = await buildInput(database, { soldierIds, dutyIds, startDate, endDate, lookbackDays: rules.lookbackDays, seed: 1, weights: weightsFromSettings(fairness), generate: false });
+  const input = await loadEngineInput(database, { soldierIds, dutyIds, startDate, endDate, lookbackDays: rules.lookbackDays, seed: 1, weights: weightsFromSettings(fairness), generate: false });
   return runEngine(input);
 }

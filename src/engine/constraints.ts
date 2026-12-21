@@ -179,3 +179,41 @@ export function checkDynamic(s: SoldierCtx, slot: SlotCtx, items: Item[] = s.ite
 export function checkAll(s: SoldierCtx, slot: SlotCtx, opts: StaticOptions, items: Item[] = s.items, ignoreUid?: string): ViolationCode | null {
   return checkStatic(s, slot, opts) ?? checkDynamic(s, slot, items, ignoreUid);
 }
+
+const nonNull = <T,>(v: T | null): v is T => v !== null;
+
+/** Every static rule the soldier breaks for the slot (not only the first). */
+export function staticViolations(s: SoldierCtx, slot: SlotCtx, opts: StaticOptions): ViolationCode[] {
+  return [
+    checkActive(s),
+    checkAvailability(s, slot),
+    checkExit(s, slot, opts),
+    checkEligibility(s, slot),
+    checkQualifications(s, slot),
+    checkRestrictions(s, slot),
+    checkTemporaryRestriction(s, slot),
+  ].filter(nonNull);
+}
+
+/** Every dynamic rule the soldier breaks, in the order overlap, rest, rotation, weekly limit. */
+export function dynamicViolations(s: SoldierCtx, slot: SlotCtx, items: Item[] = s.items, ignoreUid?: string): ViolationCode[] {
+  let overlap = false;
+  let rest = false;
+  let rotation = false;
+  for (const it of items) {
+    if (it.uid === ignoreUid) continue;
+    if (overlaps(it, slot)) overlap = true;
+    else if (restShortfall(it, slot)) rest = true;
+    if (rotationClash(it, slot)) rotation = true;
+  }
+  const out: ViolationCode[] = [];
+  if (overlap) out.push('overlap');
+  if (rest) out.push('rest');
+  if (rotation) out.push('rotation');
+  if (weeklyLimitReached(items, slot, s.soldier.restrictions.maxPerWeek, ignoreUid)) out.push('maxPerWeek');
+  return out;
+}
+
+export function allViolations(s: SoldierCtx, slot: SlotCtx, opts: StaticOptions, items: Item[] = s.items, ignoreUid?: string): ViolationCode[] {
+  return [...staticViolations(s, slot, opts), ...dynamicViolations(s, slot, items, ignoreUid)];
+}

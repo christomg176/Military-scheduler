@@ -1,4 +1,4 @@
-import { checkAll, VIOLATION_REASONS, type ViolationCode } from './constraints';
+import { allViolations, VIOLATION_REASONS, type ViolationCode } from './constraints';
 import { periodCounts, soldierCost } from './fairness';
 import { buildModel, insertSorted, makeSlotItem, toSlotCtx, type SlotCtx } from './model';
 import { buildSlot } from './slots';
@@ -8,7 +8,12 @@ export interface ReplacementCandidate {
   soldierId: string;
   name: string;
   feasible: boolean;
+  /** First broken rule, or null. */
   violation: ViolationCode | null;
+  /** Every broken rule (a manual edit may override them, with confirmation). */
+  violations: ViolationCode[];
+  /** Already holds a position in this very slot: never allowed twice. */
+  alreadyAssigned: boolean;
   /** Greek reason when not feasible. */
   reason: string | null;
   /** Increase in fairness cost if this soldier takes the duty (lower = fairer). */
@@ -42,16 +47,20 @@ export function rankReplacements(input: EngineInput, target: ReplacementTarget):
 
   const ranked = model.soldiers.map((s) => {
     s.cost = soldierCost(model, s);
-    const violation = checkAll(s, slot, opts);
+    const alreadyAssigned = s.items.some((it) => it.dutyId === target.dutyId && it.date === target.date);
+    const violations = allViolations(s, slot, opts);
+    const violation = violations[0] ?? null;
     const items = insertSorted(s.items, makeSlotItem(slot, s.soldier.id, 'candidate'));
     return {
       tieRank: s.tieRank,
       candidate: {
         soldierId: s.soldier.id,
         name: s.soldier.name,
-        feasible: violation === null,
+        feasible: violation === null && !alreadyAssigned,
         violation,
-        reason: violation ? VIOLATION_REASONS[violation] : null,
+        violations,
+        alreadyAssigned,
+        reason: alreadyAssigned ? 'Είναι ήδη σε αυτή την υπηρεσία' : violation ? VIOLATION_REASONS[violation] : null,
         costIncrease: Math.round((soldierCost(model, s, items) - s.cost) * 1000) / 1000,
         periodTotal: periodCounts(s).total,
       } satisfies ReplacementCandidate,
@@ -61,7 +70,8 @@ export function rankReplacements(input: EngineInput, target: ReplacementTarget):
   ranked.sort((a, b) => {
     if (a.candidate.feasible !== b.candidate.feasible) return a.candidate.feasible ? -1 : 1;
     if (a.candidate.feasible) return a.candidate.costIncrease - b.candidate.costIncrease || a.tieRank - b.tieRank;
-    return a.candidate.name.localeCompare(b.candidate.name, 'el');
+    if (a.candidate.alreadyAssigned !== b.candidate.alreadyAssigned) return a.candidate.alreadyAssigned ? 1 : -1;
+    return a.candidate.violations.length - b.candidate.violations.length || a.candidate.name.localeCompare(b.candidate.name, 'el');
   });
   return ranked.map((r) => r.candidate);
 }

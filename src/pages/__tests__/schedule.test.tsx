@@ -98,7 +98,7 @@ describe('Πρόγραμμα page', () => {
     const day = todayIso();
     await db.assignments.add(makeAssignment(s, d, day));
     const { user } = renderApp(`/schedule?view=day&date=${day}`);
-    expect(await screen.findByRole('link', { name: 'Ωμέγα Δοκιμαστικός' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ωμέγα Δοκιμαστικός' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Δικαιοσύνη' }));
     expect(await screen.findByText('Συνολική δικαιοσύνη')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Ωμέγα Δοκιμαστικός' })).toBeInTheDocument();

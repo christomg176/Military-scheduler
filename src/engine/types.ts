@@ -93,6 +93,12 @@ export interface EngineInput {
   duties: EngineDuty[];
   /** Which duties to schedule in this run. */
   dutyIds: string[];
+  /**
+   * Optional: only these slots (`dutyId|date`) are scheduled; the rest of the
+   * period counts toward fairness but gets no new assignments. Used by partial
+   * regeneration of a day, a duty or a selection.
+   */
+  slotKeys?: string[];
   availability: EngineAvailability[];
   exits: EngineExit[];
   existing: ExistingAssignment[];

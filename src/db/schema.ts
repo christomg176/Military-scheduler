@@ -7,6 +7,7 @@ import type {
   Duty,
   ExitRecord,
   FairnessSetting,
+  FinalizedPeriod,
   Qualification,
   Replacement,
   SchedulingConstraint,
@@ -21,7 +22,7 @@ export const DB_NAME = 'military-scheduler';
  * Current schema version. Every change to stores must add a new `version(n)`
  * block below (never edit an old one) with an `.upgrade()` if data must move.
  */
-export const DB_SCHEMA_VERSION = 1;
+export const DB_SCHEMA_VERSION = 2;
 
 export class SchedulerDB extends Dexie {
   soldiers!: EntityTable<Soldier, 'id'>;
@@ -36,6 +37,7 @@ export class SchedulerDB extends Dexie {
   schedulingHistory!: EntityTable<SchedulingHistory, 'id'>;
   appSettings!: Table<AppSetting, string>;
   activityLog!: EntityTable<ActivityLog, 'id'>;
+  finalizedPeriods!: EntityTable<FinalizedPeriod, 'id'>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -56,6 +58,11 @@ export class SchedulerDB extends Dexie {
       activityLog: '++id, timestamp',
     });
 
+    // v2 (Phase 4): finalized schedule periods. New table only, no data to move.
+    this.version(2).stores({
+      finalizedPeriods: 'id, startDate, endDate',
+    });
+
     this.on('populate', (tx) => seedDatabase(tx));
   }
 }
@@ -74,6 +81,7 @@ export const TABLE_NAMES = [
   'schedulingHistory',
   'appSettings',
   'activityLog',
+  'finalizedPeriods',
 ] as const;
 
 export type TableName = (typeof TABLE_NAMES)[number];

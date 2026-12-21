@@ -1,6 +1,6 @@
 import { expandSlots } from '../engine/slots';
 import { dateRange } from '../lib/dates';
-import type { Assignment, Duty, Soldier } from '../validation/schemas';
+import type { Assignment, AssignmentSource, Duty, Soldier } from '../validation/schemas';
 
 /** One person in a grid cell. Works for saved assignments and unsaved previews. */
 export interface GridEntry {
@@ -13,6 +13,9 @@ export interface GridEntry {
   dutyName?: string;
   start: string;
   end: string;
+  /** Saved assignments only. */
+  locked?: boolean;
+  source?: AssignmentSource;
 }
 
 export interface GridCell {
@@ -47,6 +50,8 @@ export function assignmentEntries(assignments: Assignment[], soldiers: Map<strin
     dutyName: a.dutyNameSnapshot,
     start: a.start,
     end: a.end,
+    locked: a.isLocked,
+    source: a.source,
   }));
 }
 

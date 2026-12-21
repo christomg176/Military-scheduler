@@ -10,6 +10,7 @@ import { validateEngineInput } from './validate';
 export * from './types';
 export { rankReplacements, type ReplacementCandidate, type ReplacementTarget } from './replacement';
 export { VIOLATION_LABELS, VIOLATION_REASONS, type ViolationCode } from './constraints';
+export { auditAssignments, type AssignmentAudit } from './audit';
 export { CRITERIA, normalizeWeights } from './fairness';
 export { MAX_PERIOD_DAYS } from './validate';
 

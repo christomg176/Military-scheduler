@@ -90,6 +90,7 @@ export const el = {
     schedulingHistory: 'Ιστορικό προγραμματισμού',
     appSettings: 'Ρυθμίσεις εφαρμογής',
     activityLog: 'Αρχείο δραστηριότητας',
+    finalizedPeriods: 'Οριστικοποιημένες περίοδοι',
   },
   availability: {
     available: 'Διαθέσιμος',

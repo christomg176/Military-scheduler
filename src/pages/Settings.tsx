@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, Download, HardDrive, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { logActivity } from '../db/activity';
+import { clearUndo } from '../state/undo';
 import { backupFileName, clearAllData, exportBackup, parseBackup, restoreBackup, type Backup, type TableCounts } from '../db/backup';
 import { DB_SCHEMA_VERSION, TABLE_NAMES, db } from '../db/schema';
 import { getSetting, setSetting } from '../db/settings';
@@ -112,6 +113,7 @@ function BackupCard() {
     setBusy(true);
     try {
       await restoreBackup(db, pending.backup);
+      clearUndo();
       await logActivity('restore', `Επαναφορά από αντίγραφο (${pending.fileName})`);
       toast.success(t.restoreDone);
     } catch (e) {
@@ -183,6 +185,7 @@ function DangerCard() {
     setBusy(true);
     try {
       await clearAllData(db);
+      clearUndo();
       await logActivity('clear', t.clearDone);
       // Reload so every open live query reconnects to the re-created database.
       window.location.assign('/');

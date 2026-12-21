@@ -215,6 +215,20 @@ export const schedulingHistorySchema = z.object({
   summary: z.string().default(''),
 });
 
+/**
+ * A period marked as final ("Οριστικοποίηση"). Its days become read-only:
+ * no edits, no regeneration. `lockedAssignmentIds` are the assignments this
+ * finalization locked, so lifting it unlocks only those.
+ */
+export const finalizedPeriodSchema = z.object({
+  id,
+  startDate: isoDate,
+  endDate: isoDate,
+  finalizedAt: isoDateTime,
+  lockedAssignmentIds: z.array(id).default([]),
+  notes: z.string().default(''),
+});
+
 export const appSettingSchema = z.object({
   key: z.string().min(1),
   value: z.unknown(),
@@ -243,6 +257,7 @@ export type Replacement = z.infer<typeof replacementSchema>;
 export type ExitStatus = z.infer<typeof exitStatus>;
 export type ExitRecord = z.infer<typeof exitRecordSchema>;
 export type SchedulingHistory = z.infer<typeof schedulingHistorySchema>;
+export type FinalizedPeriod = z.infer<typeof finalizedPeriodSchema>;
 export type AppSetting = z.infer<typeof appSettingSchema>;
 export type ActivityLog = z.infer<typeof activityLogSchema>;
 

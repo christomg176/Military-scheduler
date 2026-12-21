@@ -95,3 +95,37 @@ describe('backup and restore', () => {
     expect(backupFileName(new Date(2026, 0, 5, 9, 7))).toBe('backup-programma-ypiresion-20260105-0907.json');
   });
 });
+
+describe('schema migrations', () => {
+  it('upgrades a version 1 database to version 2 without losing data', async () => {
+    const { default: Dexie } = await import('dexie');
+    const { SchedulerDB } = await import('../schema');
+    const name = `migration-${Math.random().toString(36).slice(2)}`;
+    const v1 = new Dexie(name);
+    v1.version(1).stores({
+      soldiers: 'id, fullName, status, department',
+      qualifications: 'id, name',
+      duties: 'id, name, category',
+      assignments: 'id, date, soldierId, dutyId, [date+dutyId], [soldierId+date]',
+      availability: 'id, soldierId, startDate, endDate',
+      fairnessSettings: 'id',
+      schedulingConstraints: 'id, type',
+      replacements: 'id, assignmentId, date, createdAt',
+      exitRecords: 'id, date, soldierId, status, [date+status], [soldierId+date]',
+      schedulingHistory: 'id, generationDate',
+      appSettings: 'key',
+      activityLog: '++id, timestamp',
+    });
+    await v1.open();
+    const s = makeSoldier({ fullName: 'Παλιός Στρατιώτης' });
+    await v1.table('soldiers').add(s);
+    v1.close();
+
+    const db = new SchedulerDB(name);
+    await db.open();
+    expect(db.verno).toBe(2);
+    expect((await db.soldiers.get(s.id))?.fullName).toBe('Παλιός Στρατιώτης');
+    expect(await db.finalizedPeriods.count()).toBe(0);
+    db.close();
+  });
+});

@@ -11,9 +11,10 @@ import { addDaysIso, addMonthsIso, daysBetween, formatDateEl, todayIso } from '.
 import { scoreTone } from '../../lib/score';
 import { describeRecurrence } from '../../db/repositories/duties';
 import { startScheduler, type SchedulerRun } from '../../services/schedulerClient';
-import { buildEngineInput, existingInPeriod, loadFairnessSettings, loadSchedulingRules, saveGeneratedSchedule, weightsFromSettings, type GenerationMode, type GenerationParams } from '../../services/scheduling';
+import { buildEngineInput, existingInPeriod, finalizedOverlapping, loadFairnessSettings, loadSchedulingRules, saveGeneratedSchedule, weightsFromSettings, type GenerationMode, type GenerationParams } from '../../services/scheduling';
 import { buildGrid, type GridEntry } from '../../services/scheduleView';
 import { toast } from '../../state/toast';
+import { recordChange } from '../../state/undo';
 import { Button } from '../../ui/components/Button';
 import { Card } from '../../ui/components/Card';
 import { CheckList } from '../../ui/components/CheckList';
@@ -79,7 +80,17 @@ export function NewSchedulePage() {
   const dutyKey = dutyIds.join(',');
   const existing = useLiveQuery(() => (start && end && start <= end ? existingInPeriod(db, start, end, dutyKey ? dutyKey.split(',') : []) : { total: 0, locked: 0 }), [start, end, dutyKey]);
 
-  const periodError = !start || !end ? 'Επιλέξτε ημερομηνίες.' : start > end ? 'Η λήξη πρέπει να είναι μετά την έναρξη.' : days > MAX_DAYS ? `Έως ${MAX_DAYS} ημέρες ανά πρόγραμμα.` : null;
+  const finalized = useLiveQuery(() => (start && end && start <= end ? finalizedOverlapping(db, start, end) : []), [start, end]);
+  const finalHit = finalized?.[0];
+  const periodError = !start || !end
+    ? 'Επιλέξτε ημερομηνίες.'
+    : start > end
+      ? 'Η λήξη πρέπει να είναι μετά την έναρξη.'
+      : days > MAX_DAYS
+        ? `Έως ${MAX_DAYS} ημέρες ανά πρόγραμμα.`
+        : finalHit
+          ? `Η περίοδος περιλαμβάνει οριστικοποιημένο πρόγραμμα (${formatDateEl(finalHit.startDate, 'dd/MM')}–${formatDateEl(finalHit.endDate, 'dd/MM/yyyy')}). Επιλέξτε άλλη περίοδο ή άρετε την οριστικοποίηση από το Πρόγραμμα.`
+          : null;
   const lookbackError = lookback == null || lookback < 0 || lookback > 365 ? 'Ακέραιος από 0 έως 365.' : null;
   const seedError = seed == null || !Number.isInteger(seed) ? 'Ακέραιος αριθμός.' : null;
   const stepErrors = [periodError, soldierIds.length ? null : 'Επιλέξτε τουλάχιστον έναν στρατιώτη.', dutyIds.length ? null : 'Επιλέξτε τουλάχιστον μία υπηρεσία.', lookbackError ?? seedError];
@@ -109,7 +120,8 @@ export function NewSchedulePage() {
     setSaving(true);
     try {
       const out = await saveGeneratedSchedule(db, stage.params, stage.result);
-      toast.success(`Το πρόγραμμα αποθηκεύτηκε: ${out.added} αναθέσεις${out.removed ? `, ${out.removed} αντικαταστάθηκαν` : ''}.`);
+      recordChange(out.change);
+      toast.success(`Το πρόγραμμα αποθηκεύτηκε: ${out.added} αναθέσεις${out.removed ? `, ${out.removed} αντικαταστάθηκαν` : ''}. Αναίρεση από το Πρόγραμμα αν χρειαστεί.`);
       const view = daysBetween(stage.params.startDate, stage.params.endDate) > 7 ? 'month' : stage.params.startDate === stage.params.endDate ? 'day' : 'week';
       navigate(`/schedule?view=${view}&date=${stage.params.startDate}`);
     } catch (e) {

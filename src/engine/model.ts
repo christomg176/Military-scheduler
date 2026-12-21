@@ -180,7 +180,10 @@ export function buildModel(input: EngineInput): Model {
   // Slots
   const wanted = new Set(input.dutyIds);
   const slotDuties = input.duties.filter((d) => wanted.has(d.id));
-  const slots = expandSlots(slotDuties, input.startDate, input.endDate).map((s, i) => toSlotCtx(s, i, dutyById.get(s.dutyId)!));
+  const onlyKeys = input.slotKeys ? new Set(input.slotKeys) : null;
+  const slots = expandSlots(slotDuties, input.startDate, input.endDate)
+    .filter((s) => !onlyKeys || onlyKeys.has(s.key))
+    .map((s, i) => toSlotCtx(s, i, dutyById.get(s.dutyId)!));
   const slotByKey = new Map(slots.map((s) => [s.key, s]));
 
   // Soldiers (pool), sorted by id for a stable base order, then a seeded tie order.
