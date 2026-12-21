@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AvailabilityPage } from './pages/availability/AvailabilityPage';
 import { Dashboard } from './pages/Dashboard';
@@ -14,6 +15,12 @@ import { Settings } from './pages/Settings';
 import { SoldierDetailPage } from './pages/soldiers/SoldierDetailPage';
 import { SoldiersPage } from './pages/soldiers/SoldiersPage';
 import { AppLayout } from './ui/layout/AppLayout';
+import { el } from './i18n/el';
+
+// Import/export pages carry the spreadsheet and PDF libraries: loaded on first visit.
+const ImportPage = lazy(() => import('./pages/import/ImportPage').then((m) => ({ default: m.ImportPage })));
+const ExportPage = lazy(() => import('./pages/export/ExportPage').then((m) => ({ default: m.ExportPage })));
+const loading = <p className="text-sm text-slate-500">{el.common.loading}</p>;
 
 export function App() {
   return (
@@ -31,6 +38,8 @@ export function App() {
         <Route path="exits" element={<ExitsPage />} />
         <Route path="replacements" element={<ReplacementsPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="import" element={<Suspense fallback={loading}><ImportPage /></Suspense>} />
+        <Route path="export" element={<Suspense fallback={loading}><ExportPage /></Suspense>} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

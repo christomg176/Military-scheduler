@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, RotateCcw, Search, Trash2, UserCheck, UserX, Users } from 'lucide-react';
+import { FileUp, Pencil, Plus, RotateCcw, Search, Trash2, UserCheck, UserX, Users } from 'lucide-react';
 import { deleteSoldier, rankOrder, restoreSoldier, setSoldierStatus } from '../../db/repositories/soldiers';
 import { useAllSoldiers, useTodayAvailability } from '../../hooks/useData';
 import { el } from '../../i18n/el';
@@ -83,10 +83,15 @@ export function SoldiersPage() {
         title={el.nav.soldiers}
         subtitle={soldiers ? `${live.length} καταχωρημένοι · ${live.filter((s) => s.status === 'active').length} ενεργοί` : el.common.loading}
         actions={
-          <Button onClick={() => setParams({ new: '1' })}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Νέος στρατιώτης
-          </Button>
+          <>
+            <Link to="/import?kind=soldiers" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <FileUp className="h-4 w-4" aria-hidden /> Εισαγωγή από Excel
+            </Link>
+            <Button onClick={() => setParams({ new: '1' })}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Νέος στρατιώτης
+            </Button>
+          </>
         }
       />
 

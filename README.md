@@ -65,6 +65,20 @@ Database schema v2 adds the `finalizedPeriods` table. Older backups still restor
 - **Αντικαταστάσεις**: lists upcoming duties whose soldier can no longer do them, with candidates ranked by fairness. On approval the change is saved with its reason in the replacement history, and undo removes that record as well. In the schedule, «Αλλαγή στρατιώτη» is recorded as a replacement by default; untick the box to save it as a plain correction instead.
 - **Ιστορικό**: the full activity log (filterable), every schedule generation with its fairness score, and every finalization.
 
+## Import & export
+
+- **Εισαγωγή από Excel** (Δεδομένα menu, or the buttons on the Στρατιώτες and Υπηρεσίες pages) reads `.xlsx`, `.xls` and `.csv` (UTF-8 or Windows-1253). It imports soldiers, duties, schedule history (one row per assignment, counted in the fairness history), leave/absences and Εξοδούχοι/Αδειούχοι. The steps are:
+  1. **Αρχείο**: pick or drop the file.
+  2. **Φύλλο & τύπος**: the sheet, its content type and the header row are detected; change them if needed.
+  3. **Στήλες**: Greek and English headers are matched automatically (case and accents are ignored); fix any column by hand.
+  4. **Έλεγχος**: every row is shown as new, update, skip or error, with the reasons and a field-by-field list of changes. Choose **Μόνο νέες**, **Ενημέρωση** (the file's values overwrite) or **Συγχώνευση** (only empty fields are filled).
+  5. **Εισαγωγή**: rows with errors are left out. The import runs in one transaction and is logged. Imported duties that break a rule are counted, with a link to Αντικαταστάσεις.
+- Each type has a template with two fictitious example rows (**Λήψη προτύπου**). For new data, import soldiers and duties first.
+- **Εξαγωγή Excel / PDF** (also from the Πρόγραμμα page, with the current period filled in):
+  - **Excel** sheets: Πρόγραμμα (days × duties in the duty colours; gaps in red; weekends shaded), Αναθέσεις (list), Ανά στρατιώτη (totals and fairness score with colour scales), Στρατιώτες and Υπηρεσίες. Every sheet has a frozen header and filters. Αναθέσεις, Στρατιώτες and Υπηρεσίες re-import as they are.
+  - **PDF**: A4 portrait or landscape. Choose a grid or a per-day list, an optional subtitle, signature lines and a per-soldier summary page. Greek text uses the bundled Noto Sans; no font or other network request is made. The title, subtitle and signatures are remembered for the next export.
+- The spreadsheet and PDF libraries load only when these pages are used.
+
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
@@ -72,6 +86,6 @@ Database schema v2 adds the `finalizedPeriods` table. Older backups still restor
 3. ✅ Scheduling engine, Νέο πρόγραμμα wizard, schedule views, fairness criteria & report
 4. ✅ Schedule editing: manual edits, overrides, locks, partial regeneration with diff, undo/redo, finalization
 5. ✅ Availability, Εξοδούχοι/Αδειούχοι, replacements, history
-6. Excel/PDF import & export
+6. ✅ Excel/PDF import & export
 7. Analytics
 8. PWA/offline finalization

@@ -14,6 +14,8 @@ export const el = {
     exits: 'Εξοδούχοι / Αδειούχοι',
     replacements: 'Αντικαταστάσεις',
     history: 'Ιστορικό',
+    importData: 'Εισαγωγή από Excel',
+    exportData: 'Εξαγωγή Excel / PDF',
     settings: 'Ρυθμίσεις',
     menu: 'Μενού',
     close: 'Κλείσιμο',

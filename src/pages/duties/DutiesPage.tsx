@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BookmarkPlus, Clock, Copy, FilePlus2, LayoutTemplate, ListRestart, Moon, Pencil, Plus, RotateCcw, Search, ShieldAlert, Trash2, Users } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BookmarkPlus, Clock, Copy, FilePlus2, FileUp, LayoutTemplate, ListRestart, Moon, Pencil, Plus, RotateCcw, Search, ShieldAlert, Trash2, Users } from 'lucide-react';
 import {
   createFromTemplate,
   deleteDuty,
@@ -206,6 +206,9 @@ export function DutiesPage() {
         subtitle={duties ? `${counts.active} ενεργές από ${all.filter((d) => !d.deletedAt && !d.isTemplate).length}` : el.common.loading}
         actions={
           <>
+            <Link to="/import?kind=duties" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <FileUp className="h-4 w-4" aria-hidden /> Εισαγωγή από Excel
+            </Link>
             {templates.length > 0 && (
               <Button variant="secondary" onClick={() => setUseTemplate('pick')}>
                 <LayoutTemplate className="h-4 w-4" aria-hidden /> Από πρότυπο

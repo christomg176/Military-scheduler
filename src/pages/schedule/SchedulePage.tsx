@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, BadgeCheck, CalendarPlus, ChevronLeft, ChevronRight, ListChecks, Lock, LockOpen, Redo2, RefreshCw, Trash2, Undo2, Unlock } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CalendarPlus, ChevronLeft, FileDown, ChevronRight, ListChecks, Lock, LockOpen, Redo2, RefreshCw, Trash2, Undo2, Unlock } from 'lucide-react';
 import { db } from '../../db/schema';
 import { useAllDuties, useAllSoldiers } from '../../hooks/useData';
 import { el } from '../../i18n/el';
@@ -74,9 +74,14 @@ export function SchedulePage() {
         title={el.nav.schedule}
         subtitle="Οι αποθηκευμένες υπηρεσίες ανά ημέρα, εβδομάδα ή μήνα. Πατήστε ένα όνομα για αλλαγές ή μια κενή θέση για προσθήκη."
         actions={
-          <Link to="/schedule/new" className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-500">
-            <CalendarPlus className="h-4 w-4" aria-hidden /> {el.nav.newSchedule}
-          </Link>
+          <>
+            <Link to={`/export?from=${start}&to=${end}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <FileDown className="h-4 w-4" aria-hidden /> Εξαγωγή
+            </Link>
+            <Link to="/schedule/new" className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-500">
+              <CalendarPlus className="h-4 w-4" aria-hidden /> {el.nav.newSchedule}
+            </Link>
+          </>
         }
       />
       <Tabs label="Προβολή" tabs={VIEWS} value={view} onChange={(v) => go({ view: v })} />
