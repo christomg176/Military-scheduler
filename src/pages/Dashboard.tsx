@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CalendarCheck,
+  CalendarDays,
+  CalendarPlus,
   CalendarX,
   CheckCircle2,
   Circle,
@@ -45,7 +47,7 @@ export function Dashboard() {
     ? [
         { done: stats.totalSoldiers > 0, label: 'Προσθέστε στρατιώτες', to: '/soldiers' },
         { done: stats.activeDuties > 0, label: 'Ενεργοποιήστε ή δημιουργήστε υπηρεσίες', to: '/duties' },
-        { done: stats.totalAssignments > 0, label: 'Δημιουργήστε το πρώτο πρόγραμμα υπηρεσιών' },
+        { done: stats.totalAssignments > 0, label: 'Δημιουργήστε το πρώτο πρόγραμμα υπηρεσιών', to: '/schedule/new' },
         { done: !!lastBackupAt, label: 'Κρατήστε αντίγραφο ασφαλείας', to: '/settings' },
       ]
     : [];
@@ -117,6 +119,8 @@ export function Dashboard() {
           <Card title={t.quickActions}>
             <div className="flex flex-wrap gap-2">
               {[
+                { to: '/schedule/new', label: el.nav.newSchedule, icon: CalendarPlus },
+                { to: '/schedule', label: el.nav.schedule, icon: CalendarDays },
                 { to: '/soldiers?new=1', label: 'Νέος στρατιώτης', icon: UserPlus },
                 { to: '/duties?new=1', label: 'Νέα υπηρεσία', icon: ClipboardPlus },
                 { to: '/settings', label: el.settings.backup, icon: DatabaseBackup },

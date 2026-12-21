@@ -82,7 +82,7 @@ export const DEFAULT_APP_SETTINGS = {
   exitBlocksDuty: true,
   /** Prefer Μαδιούχοι (soldiers staying in camp) when filling duties. */
   preferStayForDuty: true,
-  /** Default historical lookback for fairness, in days (0 = all history). */
+  /** Default historical lookback for fairness, in days (0 = ignore history). */
   lookbackDays: 30,
 } as const;
 

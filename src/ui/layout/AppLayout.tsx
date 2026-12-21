@@ -14,11 +14,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         <div key={gi}>
           {group.label && <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{group.label}</div>}
           <ul className="space-y-0.5">
-            {group.items.map(({ to, label, icon: Icon }) => (
+            {group.items.map(({ to, label, icon: Icon, end }) => (
               <li key={to}>
                 <NavLink
                   to={to}
-                  end={to === '/'}
+                  end={end}
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(

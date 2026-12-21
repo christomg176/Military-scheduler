@@ -1,4 +1,4 @@
-import { addDays, format, parseISO } from 'date-fns';
+import { addDays, addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
 import { el } from 'date-fns/locale';
 
 /** Local calendar date as "YYYY-MM-DD". */
@@ -44,4 +44,30 @@ export function formatDateTimeEl(iso: string): string {
 /** Whether a date falls inside an inclusive [start, end] date range. */
 export function inRange(date: string, start: string, end: string): boolean {
   return date >= start && date <= end;
+}
+
+/** Monday of the week containing the date (Greek weeks start on Monday). */
+export function startOfWeekIso(date: string): string {
+  return toIsoDate(startOfWeek(parseISO(date), { weekStartsOn: 1 }));
+}
+
+export function startOfMonthIso(date: string): string {
+  return toIsoDate(startOfMonth(parseISO(date)));
+}
+
+export function endOfMonthIso(date: string): string {
+  return toIsoDate(endOfMonth(parseISO(date)));
+}
+
+export function addMonthsIso(date: string, months: number): string {
+  return toIsoDate(addMonths(parseISO(date), months));
+}
+
+/** Inclusive day count between two dates. */
+export function daysBetween(start: string, end: string): number {
+  const [a, b] = [start, end].map((d) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return Date.UTC(y, m - 1, dd);
+  });
+  return Math.round((b - a) / 86400000) + 1;
 }

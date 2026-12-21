@@ -1,3 +1,4 @@
+import { DIFFICULT_MIN, EASY_MAX } from '../engine/types';
 import { isWeekendDate } from '../lib/dates';
 import type { Assignment, Duty } from '../validation/schemas';
 
@@ -11,9 +12,7 @@ export interface SoldierDutyStats {
   byCategory: { category: string; count: number }[];
 }
 
-/** Difficulty at or above this counts as "difficult"; at or below EASY_MAX as "easy". */
-export const DIFFICULT_MIN = 4;
-export const EASY_MAX = 2;
+export { DIFFICULT_MIN, EASY_MAX };
 
 /**
  * Basic per-soldier counts. `duties` should include deleted duties so history
