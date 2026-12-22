@@ -79,6 +79,21 @@ Database schema v2 adds the `finalizedPeriods` table. Older backups still restor
   - **PDF**: A4 portrait or landscape. Choose a grid or a per-day list, an optional subtitle, signature lines and a per-soldier summary page. Greek text uses the bundled Noto Sans; no font or other network request is made. The title, subtitle and signatures are remembered for the next export.
 - The spreadsheet and PDF libraries load only when these pages are used.
 
+## Statistics
+
+**Στατιστικά** analyses any period (quick ranges or custom dates), filtered by department and soldier status:
+
+- Summary: fairness index (average 0–100 score), assignments and hours, average/min/max per soldier and standard deviation, and how many soldiers are outside their fair share.
+- Per-soldier chart for any measure: total (with each soldier's fair-share marker), difficult, easy, night, weekend, hours, history before the period, score, shortest rest, or any single duty category. Bars are green (within the fair share), amber (small deviation) or red (large deviation); clicking one opens the soldier.
+- Category totals in the duty colours, a histogram of rest between consecutive duties (under 12 h in red), load per week or month, and categories per soldier (shows who keeps getting the same duty).
+- A sortable table with every measure, imbalance highlighting, a filter for imbalanced soldiers, and the engine's plain-Greek explanation for each row.
+
+The fair share uses the same model as the scheduler: duties are shared in proportion to available days and the duties each soldier can do, with floor/ceil of the share both counted as fair. Periods longer than 366 days show totals only.
+
+The soldier page adds monthly duties over the last 6 months next to the unit average, this month's fairness with explanations, rest statistics and category totals. The dashboard adds this month's fairness (who is above or below their share) and the coverage of the next 7 days.
+
+Recharts is loaded only on pages that draw charts.
+
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
@@ -87,5 +102,5 @@ Database schema v2 adds the `finalizedPeriods` table. Older backups still restor
 4. ✅ Schedule editing: manual edits, overrides, locks, partial regeneration with diff, undo/redo, finalization
 5. ✅ Availability, Εξοδούχοι/Αδειούχοι, replacements, history
 6. ✅ Excel/PDF import & export
-7. Analytics
+7. ✅ Statistics & charts (statistics page, soldier analysis, dashboard fairness and coverage)
 8. PWA/offline finalization

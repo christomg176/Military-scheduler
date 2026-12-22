@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  BarChart3,
   CalendarCheck,
   CalendarDays,
   CalendarPlus,
@@ -23,11 +24,14 @@ import { db } from '../db/schema';
 import { getSetting } from '../db/settings';
 import { el } from '../i18n/el';
 import { addDaysIso, formatDateEl, formatDateTimeEl, todayIso } from '../lib/dates';
-import { getDashboardStats } from '../services/dashboard';
+import { coverageAhead, fairnessOverview, getDashboardStats, type LoadedSoldier } from '../services/dashboard';
 import { assignmentsNeedingReplacement } from '../services/replacements';
 import { Card } from '../ui/components/Card';
 import { PageHeader } from '../ui/components/PageHeader';
 import { StatCard } from '../ui/components/StatCard';
+import { Badge } from '../ui/components/Badge';
+import { LazyCoverageChart } from '../ui/charts/LazyCharts';
+import { scoreTone } from '../lib/score';
 
 const t = el.dashboard;
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -40,6 +44,8 @@ export function Dashboard() {
     return { at, old: !at || Date.now() - new Date(at).getTime() > WEEK_MS };
   }, []);
   const lastBackupAt = backup?.at;
+  const coverage = useLiveQuery(() => coverageAhead(db, today, 7), [today]);
+  const fairness = useLiveQuery(() => fairnessOverview(db, today), [today]);
   const needReplacement = useLiveQuery(async () => (await assignmentsNeedingReplacement(db, today, addDaysIso(today, 6))).length, [today]);
 
   const hasData = !!stats && (stats.totalSoldiers > 0 || stats.totalAssignments > 0);
@@ -94,6 +100,43 @@ export function Dashboard() {
         </div>
       </div>
 
+      {hasData && (
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card
+            title="Κάλυψη επόμενων 7 ημερών"
+            className="lg:col-span-2"
+            actions={<Link to="/schedule" className="text-sm text-brand-700 hover:underline dark:text-brand-300">{el.nav.schedule}</Link>}
+          >
+            {coverage && <CoverageSummary days={coverage} />}
+          </Card>
+          <Card
+            title="Δικαιοσύνη μήνα"
+            actions={
+              <Link to="/statistics" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline dark:text-brand-300">
+                <BarChart3 className="h-4 w-4" aria-hidden /> {el.nav.statistics}
+              </Link>
+            }
+          >
+            {fairness && (fairness.assignments === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">Δεν υπάρχουν υπηρεσίες αυτόν τον μήνα.</p>
+            ) : (
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-semibold tabular-nums">{fairness.score ?? '—'}</span>
+                  <span className="text-sm text-slate-500">/100</span>
+                  {fairness.score != null && <Badge tone={scoreTone(fairness.score)}>{fairness.score >= 90 ? 'Δίκαιη κατανομή' : fairness.score >= 70 ? 'Μικρές αποκλίσεις' : 'Χρειάζεται εξισορρόπηση'}</Badge>}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {fairness.assignments} αναθέσεις · {fairness.imbalanced === 0 ? 'όλοι εντός δίκαιου μεριδίου' : `${fairness.imbalanced} εκτός δίκαιου μεριδίου`}
+                </p>
+                <LoadList title="Περισσότερες από το μερίδιο" rows={fairness.over} />
+                <LoadList title="Λιγότερες από το μερίδιο" rows={fairness.under} />
+              </>
+            ))}
+          </Card>
+        </div>
+      )}
+
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card title={t.upcoming} className="lg:col-span-2">
           {stats?.upcoming.length ? (
@@ -145,7 +188,7 @@ export function Dashboard() {
             </div>
           </Card>
 
-          <Card title={t.activity}>
+          <Card title={t.activity} actions={<Link to="/history" className="text-sm text-brand-700 hover:underline dark:text-brand-300">Όλο το ιστορικό</Link>}>
             {stats?.recentActivity.length ? (
               <ul className="space-y-2 text-sm">
                 {stats.recentActivity.map((a) => (
@@ -162,5 +205,38 @@ export function Dashboard() {
         </div>
       </div>
     </>
+  );
+}
+
+function CoverageSummary({ days }: { days: { label: string; required: number; assigned: number }[] }) {
+  const required = days.reduce((sum, d) => sum + d.required, 0);
+  const gaps = days.reduce((sum, d) => sum + d.required - d.assigned, 0);
+  if (required === 0) return <p className="text-sm text-slate-500 dark:text-slate-400">Καμία ενεργή υπηρεσία τις επόμενες 7 ημέρες.</p>;
+  return (
+    <>
+      <p className={gaps ? 'mb-2 text-sm text-red-700 dark:text-red-300' : 'mb-2 text-sm text-brand-700 dark:text-brand-300'}>
+        {gaps ? `${gaps} από ${required} θέσεις χωρίς στρατιώτη.` : `Όλες οι ${required} θέσεις είναι καλυμμένες.`}
+      </p>
+      <LazyCoverageChart data={days} />
+    </>
+  );
+}
+
+function LoadList({ title, rows }: { title: string; rows: LoadedSoldier[] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="mt-3">
+      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</div>
+      <ul className="mt-1 space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={r.soldierId} className="flex justify-between gap-2">
+            <Link to={`/soldiers/${r.soldierId}`} className="truncate hover:underline">{r.name}</Link>
+            <span className="tabular-nums text-slate-500">
+              {r.total} <span className="text-xs">(~{r.expected.toLocaleString('el-GR', { maximumFractionDigits: 1 })})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -10,6 +10,7 @@ export const el = {
     schedule: 'Πρόγραμμα',
     newSchedule: 'Νέο πρόγραμμα',
     fairness: 'Κριτήρια δικαιοσύνης',
+    statistics: 'Στατιστικά',
     availability: 'Άδειες & απουσίες',
     exits: 'Εξοδούχοι / Αδειούχοι',
     replacements: 'Αντικαταστάσεις',

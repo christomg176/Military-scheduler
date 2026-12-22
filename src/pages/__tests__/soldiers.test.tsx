@@ -58,7 +58,7 @@ describe('Στρατιώτες page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ευαγγέλου Μάριος' })).toBeInTheDocument();
     expect(await screen.findByText('Ιστορικό υπηρεσιών (2)')).toBeInTheDocument();
     // Πύλη is difficulty 4 and night; 2026-01-03 is a Saturday
-    const stats = screen.getByText('Στατιστικά').closest('section')!;
+    const stats = screen.getByRole('heading', { name: 'Συνολικά στατιστικά' }).closest('section')!;
     expect(within(stats).getByText('Δύσκολες').previousSibling).toHaveTextContent('2');
     expect(within(stats).getByText('Νυχτερινές').previousSibling).toHaveTextContent('2');
     expect(within(stats).getByText('Σαββατοκύριακα').previousSibling).toHaveTextContent('1');

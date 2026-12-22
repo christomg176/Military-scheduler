@@ -1,4 +1,4 @@
-import { Award, CalendarDays, CalendarOff, CalendarPlus, ClipboardList, DoorOpen, FileDown, FileUp, History, LayoutDashboard, Scale, Settings, UserRoundPen, Users, type LucideIcon } from 'lucide-react';
+import { Award, BarChart3, CalendarDays, CalendarOff, CalendarPlus, ClipboardList, DoorOpen, FileDown, FileUp, History, LayoutDashboard, Scale, Settings, UserRoundPen, Users, type LucideIcon } from 'lucide-react';
 import { el } from '../../i18n/el';
 
 export interface NavItem {
@@ -23,6 +23,7 @@ export const NAV: NavGroup[] = [
       { to: '/schedule', label: el.nav.schedule, icon: CalendarDays, end: true },
       { to: '/schedule/new', label: el.nav.newSchedule, icon: CalendarPlus },
       { to: '/fairness', label: el.nav.fairness, icon: Scale },
+      { to: '/statistics', label: el.nav.statistics, icon: BarChart3 },
     ],
   },
   {

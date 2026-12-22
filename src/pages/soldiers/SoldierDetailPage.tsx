@@ -11,6 +11,9 @@ import { el } from '../../i18n/el';
 import { addDaysIso, formatDateEl, todayIso } from '../../lib/dates';
 import { EXIT_LABEL, soldierExitRecords } from '../../services/exits';
 import { computeSoldierStats } from '../../services/soldierStats';
+import { loadSoldierAnalytics, SHORT_REST_HOURS, type SoldierAnalytics } from '../../services/statistics';
+import { scoreTone } from '../../lib/score';
+import { LazyCategoryTotalsChart, LazyMonthlyChart, LazyRestChart } from '../../ui/charts/LazyCharts';
 import { toast } from '../../state/toast';
 import { Badge } from '../../ui/components/Badge';
 import { Button } from '../../ui/components/Button';
@@ -45,6 +48,7 @@ export function SoldierDetailPage() {
   const availability = useLiveQuery(async () => (await db.availability.where('soldierId').equals(id).filter((a) => !a.deletedAt).toArray()).sort((a, b) => b.startDate.localeCompare(a.startDate)), [id]);
   const exits = useLiveQuery(() => soldierExitRecords(db, id), [id]);
   const replacements = useLiveQuery(() => db.replacements.filter((r) => r.originalSoldierId === id || r.replacementSoldierId === id).toArray(), [id]);
+  const analytics = useLiveQuery(() => loadSoldierAnalytics(db, id, todayIso()), [id]);
   const [availEditing, setAvailEditing] = useState<{ record: Availability | null } | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -129,7 +133,7 @@ export function SoldierDetailPage() {
           </dl>
         </Card>
 
-        <Card title="Στατιστικά">
+        <Card title="Συνολικά στατιστικά">
           <div className="grid grid-cols-3 gap-3 text-center">
             {[
               ['Σύνολο', stats.total],
@@ -158,6 +162,8 @@ export function SoldierDetailPage() {
           )}
         </Card>
       </div>
+
+      {analytics && <AnalyticsSection a={analytics} />}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
@@ -279,5 +285,64 @@ export function SoldierDetailPage() {
         <p>Ο στρατιώτης θα αφαιρεθεί από τις λίστες και τον προγραμματισμό. Το ιστορικό του διατηρείται.</p>
       </ConfirmDialog>
     </>
+  );
+}
+
+const hoursText = (h: number | null) => (h == null ? '—' : `${h.toLocaleString('el-GR', { maximumFractionDigits: 1 })} ώρες`);
+
+function AnalyticsSection({ a }: { a: SoldierAnalytics }) {
+  const any = a.months.some((m) => m.total > 0);
+  const m = a.month;
+  return (
+    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <Card title={`Υπηρεσίες ανά μήνα (τελευταίοι ${a.months.length})`} className="lg:col-span-2">
+        {any ? <LazyMonthlyChart data={a.months} /> : <p className="text-sm text-slate-500">Καμία υπηρεσία τους τελευταίους {a.months.length} μήνες.</p>}
+      </Card>
+      <Card title="Δικαιοσύνη τρέχοντος μήνα">
+        {m ? (
+          <>
+            <div className="flex items-center gap-2">
+              <Badge tone={scoreTone(m.score)}>Σκορ {m.score}/100</Badge>
+              <span className="text-sm tabular-nums">
+                {m.total} υπηρεσίες · μερίδιο ~{m.expectedTotal.toLocaleString('el-GR', { maximumFractionDigits: 1 })}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Διαθέσιμος {m.availableDays} από {m.periodDays} ημέρες.</p>
+            {m.explanations.length > 0 && (
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600 dark:text-slate-300">
+                {m.explanations.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-slate-500">Δεν συμμετέχει στον προγραμματισμό αυτού του μήνα.</p>
+        )}
+        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
+          {[
+            ['Ελάχ. ανάπαυση', hoursText(a.rest.min)],
+            ['Μ.Ο. ανάπαυσης', hoursText(a.rest.avg)],
+            [`Κάτω από ${SHORT_REST_HOURS} ώρες`, String(a.rest.short)],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <div className={label.startsWith('Κάτω') && a.rest.short > 0 ? 'text-sm font-semibold text-red-700 dark:text-red-300' : 'text-sm font-semibold'}>{value}</div>
+              <div className="text-xs text-slate-500">{label}</div>
+            </div>
+          ))}
+        </div>
+        <Link to="/statistics" className="mt-3 inline-block text-sm text-brand-700 hover:underline dark:text-brand-300">Σύγκριση με τη μονάδα</Link>
+      </Card>
+      {any && (
+        <>
+          <Card title="Κατηγορίες (τελευταίοι μήνες)" className="lg:col-span-2">
+            <LazyCategoryTotalsChart data={a.categories} />
+          </Card>
+          <Card title="Ανάπαυση μεταξύ υπηρεσιών">
+            <LazyRestChart data={a.restHistogram} height={200} />
+          </Card>
+        </>
+      )}
+    </div>
   );
 }
