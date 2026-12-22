@@ -12,14 +12,14 @@ const tones: Record<StatTone, string> = {
 
 export function StatCard({ label, value, icon: Icon, tone = 'neutral', hint }: { label: string; value: number | string | undefined; icon: LucideIcon; tone?: StatTone; hint?: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <div className={cn('rounded-lg p-2.5', tones[tone])}>
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div className={cn('hidden rounded-lg p-2.5 sm:block', tones[tone])}>
         <Icon className="h-5 w-5" aria-hidden />
       </div>
       <div className="min-w-0">
-        <div className="text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">{value ?? '–'}</div>
-        <div className="truncate text-sm text-slate-500 dark:text-slate-400">{label}</div>
-        {hint && <div className="truncate text-xs text-slate-400 dark:text-slate-500">{hint}</div>}
+        <div className="text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl dark:text-slate-50">{value ?? '–'}</div>
+        <div className="text-sm leading-snug text-slate-500 dark:text-slate-400">{label}</div>
+        {hint && <div className="text-xs text-slate-400 dark:text-slate-500">{hint}</div>}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Menu, Shield, X } from 'lucide-react';
 import { el } from '../../i18n/el';
@@ -6,10 +6,11 @@ import { cn } from '../../lib/cn';
 import { Toaster } from '../components/Toaster';
 import { NAV } from './nav';
 import { ThemeToggle } from './ThemeToggle';
+import { InstallButton, OfflineBadge, UpdatePrompt } from './PwaStatus';
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
       {NAV.map((group, gi) => (
         <div key={gi}>
           {group.label && <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{group.label}</div>}
@@ -22,7 +23,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+                      'flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium',
                       isActive
                         ? 'bg-brand-700 text-white'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
@@ -43,7 +44,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2 px-5 py-4">
+    <div className="flex items-center gap-2 px-5 py-3">
       <div className="rounded-lg bg-brand-700 p-1.5 text-white">
         <Shield className="h-5 w-5" aria-hidden />
       </div>
@@ -64,8 +65,10 @@ export function AppLayout() {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900">
         <Brand />
         <NavLinks />
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-          <ThemeToggle />
+        <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
+          <OfflineBadge />
+          <InstallButton />
+          <ThemeToggle compact />
         </div>
       </aside>
 
@@ -74,7 +77,10 @@ export function AppLayout() {
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={el.nav.menu}>
           <Menu className="h-5 w-5" />
         </button>
-        <span className="text-sm font-semibold">{el.appName}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-semibold">{el.appName}</span>
+          <OfflineBadge />
+        </span>
         <ThemeToggle />
       </header>
 
@@ -90,16 +96,22 @@ export function AppLayout() {
               </button>
             </div>
             <NavLinks onNavigate={() => setOpen(false)} />
+            <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+              <InstallButton />
+            </div>
           </aside>
         </div>
       )}
 
       <main className="px-4 py-6 lg:ml-64 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <Outlet />
+          <Suspense fallback={<p className="text-sm text-slate-500">{el.common.loading}</p>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
       <Toaster />
+      <UpdatePrompt />
     </div>
   );
 }

@@ -431,9 +431,9 @@ function MonthView({ grid, anchor, onDay, conflicts, assignments, readOnlyDates 
   for (const a of assignments) if (conflicts.has(a.id)) conflictDays.set(a.date, (conflictDays.get(a.date) ?? 0) + 1);
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[700px] grid-cols-7 overflow-hidden rounded-xl border border-slate-200 bg-slate-200 gap-px dark:border-slate-800 dark:bg-slate-800">
+      <div className="grid grid-cols-7 overflow-hidden sm:min-w-[700px] rounded-xl border border-slate-200 bg-slate-200 gap-px dark:border-slate-800 dark:bg-slate-800">
         {WEEK_HEAD.map((d) => (
-          <div key={d} className="bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-500 dark:bg-slate-900">{d}</div>
+          <div key={d} className="bg-slate-50 px-1 py-1.5 text-xs font-semibold text-slate-500 sm:px-2 dark:bg-slate-900">{d}</div>
         ))}
         {dateRange(first, last).map((d) => {
           const inMonth = d.startsWith(month);
@@ -447,9 +447,9 @@ function MonthView({ grid, anchor, onDay, conflicts, assignments, readOnlyDates 
               disabled={!inMonth}
               onClick={() => onDay(d)}
               aria-label={`${formatDateEl(d, 'EEEE dd/MM')}${t ? `: ${t.assigned} αναθέσεις, ${t.unfilled} ακάλυπτες` : ''}${k ? `, ${k} συγκρούσεις` : ''}${readOnlyDates.has(d) ? ', οριστικοποιημένη' : ''}`}
-              className={cn('min-h-28 bg-white p-1.5 text-left align-top hover:bg-brand-50 disabled:cursor-default disabled:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 dark:disabled:bg-slate-950', d === today && 'ring-2 ring-inset ring-brand-500')}
+              className={cn('min-h-16 min-w-0 bg-white p-1 text-left sm:min-h-28 sm:p-1.5 align-top hover:bg-brand-50 disabled:cursor-default disabled:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 dark:disabled:bg-slate-950', d === today && 'ring-2 ring-inset ring-brand-500')}
             >
-              <div className="mb-1 flex items-center justify-between gap-1">
+              <div className="mb-1 flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1">
                 <span className={cn('flex items-center gap-1 text-sm font-semibold', !inMonth && 'text-slate-300 dark:text-slate-700', isWeekendDate(d) && inMonth && 'text-brand-700 dark:text-brand-300')}>
                   {Number(d.slice(8))}
                   {inMonth && readOnlyDates.has(d) && <Lock className="h-3 w-3 text-slate-400" aria-hidden />}
@@ -460,7 +460,7 @@ function MonthView({ grid, anchor, onDay, conflicts, assignments, readOnlyDates 
                 </span>
               </div>
               {inMonth && (
-                <ul className="space-y-0.5">
+                <ul className="hidden space-y-0.5 sm:block">
                   {rows.slice(0, 4).map((r) => (
                     <li key={r.dutyId} className="flex items-center gap-1 truncate text-[11px] leading-tight">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: r.color }} aria-hidden />
@@ -470,6 +470,8 @@ function MonthView({ grid, anchor, onDay, conflicts, assignments, readOnlyDates 
                   {rows.length > 4 && <li className="text-[11px] text-slate-400">+{rows.length - 4} ακόμα</li>}
                 </ul>
               )}
+              {/* Phones: just the count; the day view has the names. */}
+              {inMonth && t && t.assigned > 0 && <div className="text-[11px] tabular-nums text-slate-500 sm:hidden" aria-hidden>{t.assigned} υπ.</div>}
             </button>
           );
         })}

@@ -14,7 +14,6 @@ import {
   DatabaseBackup,
   DoorOpen,
   HeartPulse,
-  Home,
   UserCheck,
   UserPlus,
   UserX,
@@ -86,7 +85,7 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label={t.totalSoldiers} value={stats?.totalSoldiers} icon={Users} />
         <StatCard label={t.activeSoldiers} value={stats?.activeSoldiers} icon={UserCheck} tone="good" />
         <StatCard label={t.activeDuties} value={stats?.activeDuties} icon={ClipboardList} hint={stats ? `από ${stats.totalDuties} συνολικά` : undefined} />
@@ -94,10 +93,7 @@ export function Dashboard() {
         <StatCard label={t.todayUnfilled} value={stats?.todayUnfilled} icon={CalendarX} tone={stats?.todayUnfilled ? 'bad' : 'neutral'} />
         <StatCard label={t.unavailable} value={stats?.unavailableToday} icon={UserX} tone={stats?.unavailableToday ? 'warn' : 'neutral'} />
         <StatCard label={t.onLeave} value={stats?.onLeaveToday} icon={HeartPulse} />
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard label={t.exits} value={stats?.exitsToday} icon={DoorOpen} />
-          <StatCard label={t.stays} value={stats?.staysToday} icon={Home} />
-        </div>
+        <StatCard label={t.exitsStays} value={stats ? `${stats.exitsToday} / ${stats.staysToday}` : undefined} icon={DoorOpen} hint="εξοδούχοι / αδειούχοι" />
       </div>
 
       {hasData && (

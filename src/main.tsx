@@ -12,6 +12,9 @@ import '@fontsource/noto-sans/latin-700.css';
 import './index.css';
 import { App } from './App';
 import { applyTheme, useTheme } from './state/theme';
+import { captureInstallPrompt } from './state/device';
+
+captureInstallPrompt();
 
 applyTheme(useTheme.getState().mode);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

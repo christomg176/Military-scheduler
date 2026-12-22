@@ -40,6 +40,20 @@ function ChartTooltip({ active, payload, label }: Partial<TooltipContentProps<nu
   );
 }
 
+/** One-line category label (Recharts would wrap long names onto a second line). */
+function NameTick({ x, y, payload, max }: { x?: number | string; y?: number | string; payload?: { value: string }; max: number }) {
+  const full = String(payload?.value ?? '');
+  const text = full.length > max ? `${full.slice(0, max - 1)}…` : full;
+  return (
+    <text x={Number(x)} y={Number(y)} dy={4} textAnchor="end" fill="currentColor" fontSize={12}>
+      {full !== text && <title>{full}</title>}
+      {text}
+    </text>
+  );
+}
+
+const nameAxis = (width: number) => ({ type: 'category' as const, dataKey: 'name', width, interval: 0 as const, tick: <NameTick max={Math.floor(width / 6.6)} /> });
+
 const legendText = (value: string) => <span className="text-xs text-slate-600 dark:text-slate-300">{value}</span>;
 
 /** Height for a horizontal bar chart with one row per item. */
@@ -55,7 +69,7 @@ export function SoldierBarChart({ data, metricLabel, showExpected, onSelect }: {
       <ComposedChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
         <CartesianGrid horizontal={false} {...grid} />
         <XAxis type="number" tick={tick} allowDecimals={false} />
-        <YAxis type="category" dataKey="name" tick={tick} width={150} interval={0} />
+        <YAxis {...nameAxis(150)} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'currentColor', fillOpacity: 0.06 }} />
         <Bar dataKey="value" name={metricLabel} barSize={16} radius={[0, 4, 4, 0]} onClick={(d: { payload?: ChartRow }) => d.payload && onSelect?.(d.payload.id)} cursor={onSelect ? 'pointer' : undefined}>
           {data.map((d) => (
@@ -76,7 +90,7 @@ export function CategoryStackChart({ data, categories }: { data: (Record<string,
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
         <CartesianGrid horizontal={false} {...grid} />
         <XAxis type="number" tick={tick} allowDecimals={false} />
-        <YAxis type="category" dataKey="name" tick={tick} width={150} interval={0} />
+        <YAxis {...nameAxis(150)} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'currentColor', fillOpacity: 0.06 }} />
         <Legend formatter={legendText} />
         {categories.map((c) => (
@@ -94,7 +108,7 @@ export function CategoryTotalsChart({ data }: { data: { name: string; color: str
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
         <CartesianGrid horizontal={false} {...grid} />
         <XAxis type="number" tick={tick} allowDecimals={false} />
-        <YAxis type="category" dataKey="name" tick={tick} width={130} interval={0} />
+        <YAxis {...nameAxis(130)} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'currentColor', fillOpacity: 0.06 }} />
         <Bar dataKey="count" name="Υπηρεσίες" barSize={16} radius={[0, 4, 4, 0]}>
           {data.map((d) => (

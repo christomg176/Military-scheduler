@@ -10,8 +10,12 @@ npm run dev        # http://localhost:5173
 npm test           # unit + integration tests (Vitest, fake-indexeddb)
 npm run lint
 npm run typecheck
-npm run build      # production build into dist/
+npm run build      # production build into dist/ (with the service worker)
+npm run preview    # serve the production build, e.g. to install it as an app
+npm run e2e        # build, then Playwright browser tests (first time: npx playwright install chromium)
 ```
+
+On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is blocked.
 
 ## Structure
 
@@ -94,6 +98,23 @@ The soldier page adds monthly duties over the last 6 months next to the unit ave
 
 Recharts is loaded only on pages that draw charts.
 
+## Offline app (PWA)
+
+The production build is an installable app. On the first visit the service worker stores every part of the app, including the import, export and chart modules and the PDF fonts, so all features keep working without a connection. Chrome and Edge show **Εγκατάσταση εφαρμογής** in the menu: on a desktop computer this installs it as its own window (Start menu / desktop shortcut); on a phone it goes on the home screen. When a new version is deployed the app asks before reloading (**Ενημέρωση**). Data in IndexedDB is not affected. A **Χωρίς σύνδεση** badge appears while offline. The app makes no background network requests; the browser checks for a new version only when the app is opened.
+
+Every page except the dashboard is loaded on demand, and the libraries sit in separate long-lived chunks (react, data, dates), so an app update re-downloads only what changed.
+
+## Tests and performance
+
+- `npm test`: unit, integration and page tests, plus a scale test of the whole pipeline (150 soldiers × 20 duties × 31 days with leave, Εξοδούχοι/Αδειούχοι and a previous month of history): generation, save, an independent audit of every hard rule, statistics, export data and dashboard.
+- `npm run e2e` (Chromium, against the production build):
+  - **workflow**: create soldiers and a duty → generate a week → delete, undo, lock → download Excel (checked with ExcelJS) and PDF (checked for the Greek font) → statistics charts;
+  - **offline**: install, go offline, reload, open deep links and every page, create a PDF;
+  - **scale**: restore 150 soldiers × 20 duties from a backup, generate a month in the browser and time the heavy pages;
+  - **layout**: every page on a 1920 px monitor, a 1366 px laptop, a tablet and a phone: nothing scrolls sideways and the menu works.
+
+Typical browser timings at full size: generating a month ≈ 2 s, month or week view ≈ 1 s, an edit with re-check ≈ 0.2 s, statistics ≈ 2.3 s, Excel or PDF export ≈ 1 s.
+
 ## Roadmap
 
 1. ✅ Foundation: layout, Greek UI, local database, dashboard, backups
@@ -103,4 +124,4 @@ Recharts is loaded only on pages that draw charts.
 5. ✅ Availability, Εξοδούχοι/Αδειούχοι, replacements, history
 6. ✅ Excel/PDF import & export
 7. ✅ Statistics & charts (statistics page, soldier analysis, dashboard fairness and coverage)
-8. PWA/offline finalization
+8. ✅ PWA/offline, desktop/tablet/phone layouts, performance at 150 × 20 × 31, browser tests, code splitting

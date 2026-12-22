@@ -42,13 +42,13 @@ function quickRanges(): { label: string; from: string; to: string }[] {
 type Metric = 'total' | 'difficult' | 'easy' | 'night' | 'weekend' | 'hours' | 'history' | 'score' | 'restMin' | `cat:${string}`;
 
 const METRICS: { value: Metric; label: string }[] = [
-  { value: 'total', label: 'Σύνολο υπηρεσιών (με δίκαιο μερίδιο)' },
+  { value: 'total', label: 'Σύνολο υπηρεσιών' },
   { value: 'difficult', label: 'Δύσκολες' },
   { value: 'easy', label: 'Εύκολες' },
   { value: 'night', label: 'Νυχτερινές' },
   { value: 'weekend', label: 'Σαββατοκύριακα' },
   { value: 'hours', label: 'Ώρες υπηρεσίας' },
-  { value: 'history', label: 'Ιστορικό φορτίο (πριν την περίοδο)' },
+  { value: 'history', label: 'Ιστορικό φορτίο' },
   { value: 'score', label: 'Σκορ δικαιοσύνης' },
   { value: 'restMin', label: 'Ελάχιστη ανάπαυση (ώρες)' },
 ];
@@ -402,7 +402,7 @@ export function StatisticsPage() {
             </div>
           )}
 
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               label="Δείκτης δικαιοσύνης"
               value={s?.fairnessScore == null ? '—' : `${s.fairnessScore}/100`}

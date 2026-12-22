@@ -1,28 +1,33 @@
-import { lazy, Suspense } from 'react';
+import { lazy, type ComponentType } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { AvailabilityPage } from './pages/availability/AvailabilityPage';
 import { Dashboard } from './pages/Dashboard';
-import { ExitsPage } from './pages/exits/ExitsPage';
-import { HistoryPage } from './pages/HistoryPage';
-import { FairnessPage } from './pages/fairness/FairnessPage';
-import { DutiesPage } from './pages/duties/DutiesPage';
 import { NotFound } from './pages/NotFound';
-import { QualificationsPage } from './pages/QualificationsPage';
-import { ReplacementsPage } from './pages/replacements/ReplacementsPage';
-import { NewSchedulePage } from './pages/schedule/NewSchedulePage';
-import { SchedulePage } from './pages/schedule/SchedulePage';
-import { Settings } from './pages/Settings';
-import { SoldierDetailPage } from './pages/soldiers/SoldierDetailPage';
-import { SoldiersPage } from './pages/soldiers/SoldiersPage';
 import { AppLayout } from './ui/layout/AppLayout';
-import { el } from './i18n/el';
 
-// Import/export pages carry the spreadsheet and PDF libraries: loaded on first visit.
-const ImportPage = lazy(() => import('./pages/import/ImportPage').then((m) => ({ default: m.ImportPage })));
-const ExportPage = lazy(() => import('./pages/export/ExportPage').then((m) => ({ default: m.ExportPage })));
-// Statistics carries Recharts.
-const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));
-const loading = <p className="text-sm text-slate-500">{el.common.loading}</p>;
+/**
+ * Every page except the dashboard is its own chunk, loaded on first visit
+ * (the service worker precaches them all, so this also works offline).
+ * AppLayout wraps the pages in Suspense.
+ */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+}
+
+const SoldiersPage = page(() => import('./pages/soldiers/SoldiersPage'), 'SoldiersPage');
+const SoldierDetailPage = page(() => import('./pages/soldiers/SoldierDetailPage'), 'SoldierDetailPage');
+const DutiesPage = page(() => import('./pages/duties/DutiesPage'), 'DutiesPage');
+const QualificationsPage = page(() => import('./pages/QualificationsPage'), 'QualificationsPage');
+const SchedulePage = page(() => import('./pages/schedule/SchedulePage'), 'SchedulePage');
+const NewSchedulePage = page(() => import('./pages/schedule/NewSchedulePage'), 'NewSchedulePage');
+const FairnessPage = page(() => import('./pages/fairness/FairnessPage'), 'FairnessPage');
+const StatisticsPage = page(() => import('./pages/statistics/StatisticsPage'), 'StatisticsPage');
+const AvailabilityPage = page(() => import('./pages/availability/AvailabilityPage'), 'AvailabilityPage');
+const ExitsPage = page(() => import('./pages/exits/ExitsPage'), 'ExitsPage');
+const ReplacementsPage = page(() => import('./pages/replacements/ReplacementsPage'), 'ReplacementsPage');
+const HistoryPage = page(() => import('./pages/HistoryPage'), 'HistoryPage');
+const ImportPage = page(() => import('./pages/import/ImportPage'), 'ImportPage');
+const ExportPage = page(() => import('./pages/export/ExportPage'), 'ExportPage');
+const Settings = page(() => import('./pages/Settings'), 'Settings');
 
 export function App() {
   return (
@@ -36,13 +41,13 @@ export function App() {
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="schedule/new" element={<NewSchedulePage />} />
         <Route path="fairness" element={<FairnessPage />} />
+        <Route path="statistics" element={<StatisticsPage />} />
         <Route path="availability" element={<AvailabilityPage />} />
         <Route path="exits" element={<ExitsPage />} />
         <Route path="replacements" element={<ReplacementsPage />} />
-        <Route path="statistics" element={<Suspense fallback={loading}><StatisticsPage /></Suspense>} />
         <Route path="history" element={<HistoryPage />} />
-        <Route path="import" element={<Suspense fallback={loading}><ImportPage /></Suspense>} />
-        <Route path="export" element={<Suspense fallback={loading}><ExportPage /></Suspense>} />
+        <Route path="import" element={<ImportPage />} />
+        <Route path="export" element={<ExportPage />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>
