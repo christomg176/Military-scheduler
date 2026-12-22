@@ -18,9 +18,16 @@
     "icons": "node scripts/generate-icons.mjs",
     "app:windows": "vite build --mode windows && electron .",
     "build:windows": "tsc -b && vite build --mode windows && electron-builder --win",
-    "e2e:windows": "vite build --mode windows && playwright test -c playwright.apps.config.ts windows"
+    "e2e:windows": "vite build --mode windows && playwright test -c playwright.apps.config.ts windows",
+    "build:android": "tsc -b && vite build --mode android && cap sync android && node scripts/android.mjs",
+    "build:android:debug": "vite build --mode android && cap sync android && node scripts/android.mjs debug",
+    "e2e:apps": "vite build --mode windows && vite build --mode android && playwright test -c playwright.apps.config.ts"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "@fontsource/noto-sans": "^5.3.1",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",
@@ -38,6 +45,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",

@@ -13,6 +13,9 @@ npm run typecheck
 npm run build      # production build into dist/ (with the service worker)
 npm run preview    # serve the production build, e.g. to install it as an app
 npm run e2e        # build, then Playwright browser tests (first time: npx playwright install chromium)
+npm run build:windows  # Windows installer → release/Ypiresies-Setup-<version>.exe
+npm run build:android  # Android app → release/Ypiresies-<version>.apk
+npm run e2e:apps       # tests of the Windows app and of the Android build
 ```
 
 On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is blocked.
@@ -104,9 +107,29 @@ The production build is an installable app. On the first visit the service worke
 
 Every page except the dashboard is loaded on demand, and the libraries sit in separate long-lived chunks (react, data, dates), so an app update re-downloads only what changed.
 
+## Windows and Android apps
+
+The same app also ships as installable programs that carry all their files and never use the network. Their data is separate from the browser version's; move it with **Εξαγωγή αντιγράφου** in one and **Επαναφορά από αντίγραφο** in the other.
+
+**Windows** (Electron, `desktop/main.cjs`, `electron-builder.yml`): `npm run build:windows` builds `release/Ypiresies-Setup-<version>.exe`.
+- Run the installer. It installs for the current user, with Start-menu and desktop shortcuts. The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
+- To update, run the newer installer. Data (in `%APPDATA%\Πρόγραμμα Υπηρεσιών`) is kept on update and on uninstall.
+- The program serves its files on a private `app://` address, blocks every other request, opens no other windows, and saves Excel/PDF/backups through the normal Save-as dialog.
+
+**Android** (Capacitor, `capacitor.config.ts`, `android/`): `npm run build:android` builds `release/Ypiresies-<version>.apk`.
+- It needs Java 21 or newer (`JAVA_HOME`, or a JDK in `~/.jdks`) and the Android SDK (Android Studio). `scripts/android.mjs` finds both. On Windows it also trusts the system certificates, for antivirus HTTPS scanning such as Avast.
+- Install: copy the .apk to the phone and open it. Android asks once to allow installing from that app (Files, Chrome…).
+- To update, install the newer .apk over the old one; the data is kept. **Uninstalling deletes the app's data**, so make a backup first.
+- The app has no permissions at all, not even internet, and Android's cloud backup is off, so nothing leaves the phone. Excel, PDF and backups open Android's share sheet: save to Files or Drive, or send them.
+- **Signing key:** release builds are signed with `~/.military-scheduler-signing/release.jks`; its passwords are in `keystore.properties` next to it. The folder is outside the project and never committed. **Back it up.** Android installs an update only if it is signed with the same key, and Google Play needs the same key later. Without the folder the build produces an unsigned APK.
+- Version: from `package.json` (`0.1.0` → versionCode 100). Raise it for every release.
+
+**Stores** (not done yet): Microsoft Store accepts the Windows installer, and its developer account is free for individuals. Google Play needs an `.aab` built with `bundleRelease`, a $25 developer account and, for new personal accounts, a 14-day closed test with 12 testers. The App Store needs a Mac with Xcode and a $99/year account.
+
 ## Tests and performance
 
 - `npm test`: unit, integration and page tests, plus a scale test of the whole pipeline (150 soldiers × 20 duties × 31 days with leave, Εξοδούχοι/Αδειούχοι and a previous month of history): generation, save, an independent audit of every hard rule, statistics, export data and dashboard.
+- `npm run e2e:apps`: the Windows app, run from source and as the packaged program (it opens offline, a route survives a reload, a soldier is added, Excel and PDF are saved, outside requests are blocked, data is kept after a restart); and the Android build on a phone screen (no service worker, no outside requests, Android texts, data kept). The Android native shell (WebView, share sheet) needs a phone or an emulator, and the emulator needs hardware virtualization.
 - `npm run e2e` (Chromium, against the production build):
   - **workflow**: create soldiers and a duty → generate a week → delete, undo, lock → download Excel (checked with ExcelJS) and PDF (checked for the Greek font) → statistics charts;
   - **offline**: install, go offline, reload, open deep links and every page, create a PDF;
