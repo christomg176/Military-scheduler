@@ -25,4 +25,10 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+
+/* Native parts (date-picker icon and popup, select lists, scrollbars) follow the theme. */
+html.dark {
+  color-scheme: dark;
 }

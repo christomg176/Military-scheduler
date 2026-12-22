@@ -19,7 +19,7 @@ export function StatCard({ label, value, icon: Icon, tone = 'neutral', hint }: {
       <div className="min-w-0">
         <div className="text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl dark:text-slate-50">{value ?? '–'}</div>
         <div className="text-sm leading-snug text-slate-500 dark:text-slate-400">{label}</div>
-        {hint && <div className="text-xs text-slate-400 dark:text-slate-500">{hint}</div>}
+        {hint && <div className="text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
       </div>
     </div>
   );

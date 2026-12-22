@@ -71,7 +71,7 @@ export function CellFooter({ row, cell, interaction }: { row: GridRow; cell: Gri
         ))}
       {surplus > 0 && <span className="block px-1.5 text-[11px] text-amber-700 dark:text-amber-300">+{surplus} πέραν των απαιτούμενων</span>}
       {canAdd && missing === 0 && (
-        <button type="button" onClick={() => interaction!.onAdd!(row.dutyId, cell.date)} className="flex w-full items-center justify-center rounded px-1 py-0.5 text-slate-400 opacity-60 hover:bg-slate-100 hover:text-slate-700 hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label={`Προσθήκη στρατιώτη: ${where}`}>
+        <button type="button" onClick={() => interaction!.onAdd!(row.dutyId, cell.date)} className="flex w-full items-center justify-center rounded px-1 py-0.5 text-slate-500 dark:text-slate-400 opacity-60 hover:bg-slate-100 hover:text-slate-700 hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label={`Προσθήκη στρατιώτη: ${where}`}>
           <Plus className="h-3 w-3" aria-hidden />
         </button>
       )}
@@ -112,9 +112,9 @@ export function PeriodGrid({ grid, onDateClick, caption, interaction }: { grid: 
               <th scope="row" className="sticky left-0 z-10 bg-white px-3 py-2 text-left font-normal dark:bg-slate-900">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.color }} aria-hidden />
-                  <span className={cn('font-medium', r.inactive && 'text-slate-400 line-through')}>{r.name}</span>
+                  <span className={cn('font-medium', r.inactive && 'text-slate-500 dark:text-slate-400 line-through')}>{r.name}</span>
                 </div>
-                {r.time && <div className="pl-4.5 text-xs text-slate-400">{r.time}</div>}
+                {r.time && <div className="pl-4.5 text-xs text-slate-500 dark:text-slate-400">{r.time}</div>}
               </th>
               {grid.dates.map((d) => {
                 const c = r.cells[d];

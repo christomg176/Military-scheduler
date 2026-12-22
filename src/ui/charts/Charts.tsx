@@ -52,6 +52,17 @@ function NameTick({ x, y, payload, max }: { x?: number | string; y?: number | st
   );
 }
 
+/** "Τρί 22/12" → day name over date, so seven days fit side by side on a phone. */
+function DayTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value: string } }) {
+  const [day, ...rest] = String(payload?.value ?? '').split(' ');
+  return (
+    <text x={Number(x)} y={Number(y)} textAnchor="middle" fill="currentColor" fontSize={12}>
+      <tspan x={Number(x)} dy={12}>{day}</tspan>
+      {rest.length > 0 && <tspan x={Number(x)} dy={14}>{rest.join(' ')}</tspan>}
+    </text>
+  );
+}
+
 const nameAxis = (width: number) => ({ type: 'category' as const, dataKey: 'name', width, interval: 0 as const, tick: <NameTick max={Math.floor(width / 6.6)} /> });
 
 const legendText = (value: string) => <span className="text-xs text-slate-600 dark:text-slate-300">{value}</span>;
@@ -164,7 +175,7 @@ export function CoverageChart({ data }: { data: { label: string; required: numbe
     <Frame label="Κάλυψη θέσεων ανά ημέρα" height={220}>
       <BarChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: -20 }}>
         <CartesianGrid vertical={false} {...grid} />
-        <XAxis dataKey="label" tick={tick} interval={0} />
+        <XAxis dataKey="label" tick={<DayTick />} interval={0} height={36} />
         <YAxis tick={tick} allowDecimals={false} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'currentColor', fillOpacity: 0.06 }} />
         <Legend formatter={legendText} />

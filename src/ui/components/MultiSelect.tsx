@@ -47,7 +47,7 @@ export function MultiSelect({ label, options, value, onChange, error, hint, empt
                 <label className="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
                   <input type="checkbox" className="accent-brand-700" checked={selected.has(o.value)} onChange={() => toggle(o.value)} />
                   <span>{o.label}</span>
-                  {o.hint && <span className="text-xs text-slate-400">{o.hint}</span>}
+                  {o.hint && <span className="text-xs text-slate-500 dark:text-slate-400">{o.hint}</span>}
                 </label>
               </li>
             ))}

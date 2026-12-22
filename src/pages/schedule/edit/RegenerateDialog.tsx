@@ -184,7 +184,7 @@ function Preview({ prepared, result, diff }: { prepared: RegenPrepared; result: 
         <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
           <div className="text-xs text-slate-500">Μένουν ίδιες</div>
           <div className="mt-0.5 font-semibold tabular-nums">{diff.kept.length + prepared.lockedKept}</div>
-          {prepared.lockedKept > 0 && <div className="text-xs text-slate-400">{prepared.lockedKept} κλειδωμένες</div>}
+          {prepared.lockedKept > 0 && <div className="text-xs text-slate-500 dark:text-slate-400">{prepared.lockedKept} κλειδωμένες</div>}
         </div>
       </div>
 

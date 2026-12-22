@@ -129,7 +129,7 @@ function Stepper({ step }: { step: Step }) {
           aria-current={i === current ? 'step' : undefined}
           className={cn(
             'flex items-center gap-2 rounded-full border px-3 py-1',
-            i === current ? 'border-brand-600 bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/40 dark:text-brand-200' : i < current ? 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300' : 'border-slate-200 text-slate-400 dark:border-slate-800',
+            i === current ? 'border-brand-600 bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/40 dark:text-brand-200' : i < current ? 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300' : 'border-slate-200 text-slate-500 dark:text-slate-400 dark:border-slate-800',
           )}
         >
           <span className="tabular-nums">{i + 1}.</span> {s.label}
@@ -228,7 +228,7 @@ function PreviewTable({ rows, headerRow, from, count }: { rows: Cell[][]; header
         <tbody>
           {shown.map((r, i) => (
             <tr key={from + i} className={cn(from + i === headerRow && 'bg-brand-50 font-semibold dark:bg-brand-900/30', 'border-b border-slate-100 dark:border-slate-800')}>
-              <th scope="row" className="px-2 py-1 text-right font-normal text-slate-400 tabular-nums">{from + i + 1}</th>
+              <th scope="row" className="px-2 py-1 text-right font-normal text-slate-500 dark:text-slate-400 tabular-nums">{from + i + 1}</th>
               {Array.from({ length: width }, (_, c) => (
                 <td key={c} className="max-w-48 truncate px-2 py-1">{text(r[c] ?? null)}</td>
               ))}

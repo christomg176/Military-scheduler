@@ -160,7 +160,7 @@ export function Dashboard() {
                   {s.to && !s.done ? (
                     <Link to={s.to} className="text-brand-700 hover:underline dark:text-brand-300">{s.label}</Link>
                   ) : (
-                    <span className={s.done ? 'text-slate-400 line-through' : ''}>{s.label}</span>
+                    <span className={s.done ? 'text-slate-500 dark:text-slate-400 line-through' : ''}>{s.label}</span>
                   )}
                 </li>
               ))}
@@ -190,7 +190,7 @@ export function Dashboard() {
                 {stats.recentActivity.map((a) => (
                   <li key={a.id}>
                     <div>{a.message}</div>
-                    <div className="text-xs text-slate-400">{formatDateTimeEl(a.timestamp)}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{formatDateTimeEl(a.timestamp)}</div>
                   </li>
                 ))}
               </ul>

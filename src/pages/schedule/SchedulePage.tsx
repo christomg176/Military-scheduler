@@ -396,7 +396,7 @@ function DayView({ grid, interaction }: { grid: Grid; interaction: GridInteracti
           <article key={r.dutyId} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" style={{ borderLeft: `4px solid ${r.color}` }}>
             <header className="mb-2 flex items-start justify-between gap-2">
               <div>
-                <h3 className={cn('font-semibold', r.inactive && 'text-slate-400 line-through')}>{r.name}</h3>
+                <h3 className={cn('font-semibold', r.inactive && 'text-slate-500 dark:text-slate-400 line-through')}>{r.name}</h3>
                 {r.time && <p className="text-xs text-slate-500">{r.time}</p>}
               </div>
               <Badge tone={missing ? 'red' : 'green'}>
@@ -409,7 +409,7 @@ function DayView({ grid, interaction }: { grid: Grid; interaction: GridInteracti
                   <EntryChip entry={e} color={r.color} interaction={interaction} className="text-sm" />
                 </li>
               ))}
-              {c.entries.length === 0 && missing === 0 && <li className="text-slate-400">—</li>}
+              {c.entries.length === 0 && missing === 0 && <li className="text-slate-500 dark:text-slate-400">—</li>}
               <li>
                 <CellFooter row={r} cell={c} interaction={interaction} />
               </li>
@@ -467,7 +467,7 @@ function MonthView({ grid, anchor, onDay, conflicts, assignments, readOnlyDates 
                       <span className="truncate">{r.cells[d].entries.map((e) => e.label.split(' ').slice(-1)[0]).join(', ') || <em className="text-red-600">{r.name}</em>}</span>
                     </li>
                   ))}
-                  {rows.length > 4 && <li className="text-[11px] text-slate-400">+{rows.length - 4} ακόμα</li>}
+                  {rows.length > 4 && <li className="text-[11px] text-slate-500 dark:text-slate-400">+{rows.length - 4} ακόμα</li>}
                 </ul>
               )}
               {/* Phones: just the count; the day view has the names. */}

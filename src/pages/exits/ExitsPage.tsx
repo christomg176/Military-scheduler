@@ -201,7 +201,7 @@ function WeekView({ board, required }: { board: ExitBoard; required: number }) {
                   if (c.absent && !c.status) {
                     return (
                       <td key={d} className="px-1 py-1 text-center">
-                        <span className="inline-flex h-7 w-full items-center justify-center rounded bg-slate-100 text-xs text-slate-400 dark:bg-slate-800" title={state} aria-label={label}>άδ.</span>
+                        <span className="inline-flex h-7 w-full items-center justify-center rounded bg-slate-100 text-xs text-slate-500 dark:text-slate-400 dark:bg-slate-800" title={state} aria-label={label}>άδ.</span>
                       </td>
                     );
                   }
@@ -216,7 +216,7 @@ function WeekView({ board, required }: { board: ExitBoard; required: number }) {
                           'relative h-7 w-full rounded border text-xs font-semibold',
                           c.status === 'exit' && 'border-blue-300 bg-blue-100 text-blue-800 dark:border-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
                           c.status === 'stay' && 'border-brand-300 bg-brand-100 text-brand-800 dark:border-brand-800 dark:bg-brand-900/40 dark:text-brand-200',
-                          !c.status && 'border-dashed border-slate-300 text-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
+                          !c.status && 'border-dashed border-slate-300 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
                           conflict && 'ring-2 ring-red-500',
                         )}
                       >

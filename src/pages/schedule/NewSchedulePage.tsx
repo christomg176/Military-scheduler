@@ -398,7 +398,7 @@ function Summary({ label, value, hint, tone }: { label: string; value: string | 
     <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <div className={cn('text-2xl font-semibold tabular-nums', tone === 'good' && 'text-brand-700 dark:text-brand-300', tone === 'warn' && 'text-amber-700 dark:text-amber-300', tone === 'bad' && 'text-red-700 dark:text-red-300')}>{value}</div>
       <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
-      {hint && <div className="text-xs text-slate-400">{hint}</div>}
+      {hint && <div className="text-xs text-slate-500 dark:text-slate-400">{hint}</div>}
     </div>
   );
 }

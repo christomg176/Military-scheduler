@@ -111,7 +111,10 @@ Every page except the dashboard is loaded on demand, and the libraries sit in se
   - **workflow**: create soldiers and a duty → generate a week → delete, undo, lock → download Excel (checked with ExcelJS) and PDF (checked for the Greek font) → statistics charts;
   - **offline**: install, go offline, reload, open deep links and every page, create a PDF;
   - **scale**: restore 150 soldiers × 20 duties from a backup, generate a month in the browser and time the heavy pages;
-  - **layout**: every page on a 1920 px monitor, a 1366 px laptop, a tablet and a phone: nothing scrolls sideways and the menu works.
+  - **layout**: every page on a 1920 px monitor, a 1366 px laptop, a tablet and a phone, plus laptop and phone in dark theme: nothing scrolls sideways, all text has at least 3:1 contrast against its background, and the menu works;
+  - **install**: in a real Chromium profile, Chrome reports nothing missing for installation and sends its install offer, which shows «Εγκατάσταση εφαρμογής»; the button then opens the browser dialog and handles accept/decline. (The dialog itself cannot be shown to an automated browser; install once by hand to see it.)
+
+The tests use their own server on port 4183, so a `npm run preview` left open on 4173 does not get in the way.
 
 Typical browser timings at full size: generating a month ≈ 2 s, month or week view ≈ 1 s, an edit with re-check ≈ 0.2 s, statistics ≈ 2.3 s, Excel or PDF export ≈ 1 s.
 
