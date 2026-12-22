@@ -1,8 +1,9 @@
-import { Download, RefreshCw, WifiOff } from 'lucide-react';
+import { Download, MonitorDown, RefreshCw, WifiOff } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { promptInstall, useInstallPrompt, useOnline } from '../../state/device';
+import { browserCanInstall, promptInstall, useInstallPrompt, useInstalled, useOnline } from '../../state/device';
 import { toast } from '../../state/toast';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 
 /** Registers the service worker and offers a new version when one is ready. */
 export function UpdatePrompt() {
@@ -46,19 +47,74 @@ export function OfflineBadge() {
 }
 
 /** Shown only when the browser offers to install the app. */
-export function InstallButton() {
+export function InstallButton({ className = 'w-full justify-center' }: { className?: string }) {
   const offer = useInstallPrompt();
   if (!offer) return null;
   return (
     <Button
       variant="secondary"
       size="sm"
-      className="w-full justify-center"
+      className={className}
       onClick={async () => {
         if (await promptInstall()) toast.success('Η εφαρμογή εγκαταστάθηκε.');
       }}
     >
       <Download className="h-4 w-4" aria-hidden /> Εγκατάσταση εφαρμογής
     </Button>
+  );
+}
+
+/**
+ * Settings card: always tells the user where installation stands, since the
+ * browser decides when (and whether) to offer it.
+ */
+export function InstallCard() {
+  const offer = useInstallPrompt();
+  const installed = useInstalled();
+  let body;
+  if (installed) {
+    body = <p>Η εφαρμογή είναι εγκατεστημένη και τρέχει στο δικό της παράθυρο.</p>;
+  } else if (offer) {
+    body = (
+      <>
+        <p>Εγκαταστήστε την εφαρμογή για να ανοίγει στο δικό της παράθυρο, από την επιφάνεια εργασίας ή το μενού Έναρξη, και χωρίς σύνδεση.</p>
+        <InstallButton className="" />
+      </>
+    );
+  } else if (import.meta.env.DEV) {
+    body = (
+      <p>
+        Τρέχει ο διακομιστής ανάπτυξης (<code>npm run dev</code>), που δεν εγκαθίσταται και δεν λειτουργεί χωρίς σύνδεση. Τρέξτε <code>npm run build</code> και μετά <code>npm run preview</code>, και ανοίξτε τη διεύθυνση που εμφανίζει (συνήθως http://localhost:4173).
+      </p>
+    );
+  } else if (!browserCanInstall()) {
+    body = (
+      <p>
+        Αυτός ο browser δεν εγκαθιστά εφαρμογές σε υπολογιστή. Ανοίξτε την ίδια διεύθυνση σε Chrome ή Edge. Σε iPhone/iPad: Safari → Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας».
+      </p>
+    );
+  } else {
+    body = (
+      <>
+        <p>Ο browser δεν έχει προτείνει ακόμη εγκατάσταση. Δοκιμάστε:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>το εικονίδιο εγκατάστασης στη δεξιά άκρη της γραμμής διευθύνσεων·</li>
+          <li>το μενού ⋮ του Chrome ή ⋯ του Edge, και την επιλογή «Εγκατάσταση…» (στο Edge, μέσα στις «Εφαρμογές»)·</li>
+          <li>να χρησιμοποιήσετε τη σελίδα για λίγο: ο browser μπορεί να το προτείνει αργότερα, και τότε εμφανίζεται εδώ και στο κάτω μέρος του μενού κουμπί «Εγκατάσταση εφαρμογής».</li>
+        </ul>
+        <p className="text-slate-500 dark:text-slate-400">Σε ανώνυμο / InPrivate παράθυρο η εγκατάσταση δεν είναι διαθέσιμη. Αν την έχετε ήδη εγκαταστήσει, ανοίξτε τη από το μενού Έναρξη ή την επιφάνεια εργασίας.</p>
+      </>
+    );
+  }
+  return (
+    <Card
+      title={
+        <span className="flex items-center gap-2">
+          <MonitorDown className="h-4 w-4" aria-hidden /> Εγκατάσταση εφαρμογής
+        </span>
+      }
+    >
+      <div className="space-y-3 text-sm">{body}</div>
+    </Card>
   );
 }

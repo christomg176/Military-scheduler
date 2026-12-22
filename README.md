@@ -100,7 +100,7 @@ Recharts is loaded only on pages that draw charts.
 
 ## Offline app (PWA)
 
-The production build is an installable app. On the first visit the service worker stores every part of the app, including the import, export and chart modules and the PDF fonts, so all features keep working without a connection. Chrome and Edge show **Εγκατάσταση εφαρμογής** in the menu: on a desktop computer this installs it as its own window (Start menu / desktop shortcut); on a phone it goes on the home screen. When a new version is deployed the app asks before reloading (**Ενημέρωση**). Data in IndexedDB is not affected. A **Χωρίς σύνδεση** badge appears while offline. The app makes no background network requests; the browser checks for a new version only when the app is opened.
+The production build is an installable app. On the first visit the service worker stores every part of the app, including the import, export and chart modules and the PDF fonts, so all features keep working without a connection. When Chrome or Edge offers installation, **Εγκατάσταση εφαρμογής** appears at the bottom of the menu and in **Ρυθμίσεις**; until then the Ρυθμίσεις card explains where to find it (address-bar install icon, browser menu) or why it is unavailable (dev server, Firefox/Safari, private window, already installed). On a desktop computer this installs it as its own window (Start menu / desktop shortcut); on a phone it goes on the home screen. When a new version is deployed the app asks before reloading (**Ενημέρωση**). Data in IndexedDB is not affected. A **Χωρίς σύνδεση** badge appears while offline. The app makes no background network requests; the browser checks for a new version only when the app is opened.
 
 Every page except the dashboard is loaded on demand, and the libraries sit in separate long-lived chunks (react, data, dates), so an app update re-downloads only what changed.
 
@@ -112,7 +112,7 @@ Every page except the dashboard is loaded on demand, and the libraries sit in se
   - **offline**: install, go offline, reload, open deep links and every page, create a PDF;
   - **scale**: restore 150 soldiers × 20 duties from a backup, generate a month in the browser and time the heavy pages;
   - **layout**: every page on a 1920 px monitor, a 1366 px laptop, a tablet and a phone, plus laptop and phone in dark theme: nothing scrolls sideways, all text has at least 3:1 contrast against its background, and the menu works;
-  - **install**: in a real Chromium profile, Chrome reports nothing missing for installation and sends its install offer, which shows «Εγκατάσταση εφαρμογής»; the button then opens the browser dialog and handles accept/decline. (The dialog itself cannot be shown to an automated browser; install once by hand to see it.)
+  - **install**: in a real Chromium profile, Chrome reports nothing missing for installation and sends its install offer, which shows «Εγκατάσταση εφαρμογής» in the menu and in Ρυθμίσεις; the button then opens the browser dialog and handles accept/decline. (The dialog itself cannot be shown to an automated browser; install once by hand to see it.)
 
 The tests use their own server on port 4183, so a `npm run preview` left open on 4173 does not get in the way.
 

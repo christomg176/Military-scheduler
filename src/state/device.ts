@@ -61,3 +61,24 @@ export async function promptInstall(): Promise<boolean> {
   await e.prompt();
   return (await e.userChoice).outcome === 'accepted';
 }
+
+const standalone = () =>
+  typeof matchMedia !== 'undefined' &&
+  (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+/** True when the app runs as an installed app, in its own window. */
+export function useInstalled(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      if (typeof matchMedia === 'undefined') return () => {};
+      const query = matchMedia('(display-mode: standalone)');
+      query.addEventListener('change', cb);
+      return () => query.removeEventListener('change', cb);
+    },
+    standalone,
+    () => false,
+  );
+}
+
+/** Chrome, Edge and other Chromium browsers can install web apps on a computer; Firefox and Safari cannot. */
+export const browserCanInstall = (): boolean => typeof window !== 'undefined' && 'onbeforeinstallprompt' in window;

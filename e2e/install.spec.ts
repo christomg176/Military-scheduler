@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import { expectNoErrors, trackErrors } from './helpers';
 
@@ -10,9 +13,12 @@ import { expectNoErrors, trackErrors } from './helpers';
  *  2. That button, given the offer, opens the browser dialog and reacts to
  *     the user's answer.
  */
-test('Chrome considers the app installable and offers it; the install button appears', async ({ baseURL }, testInfo) => {
+test('Chrome considers the app installable and offers it; the install button appears', async ({ baseURL }) => {
+  // A short profile path: Chrome's offline-cache paths are long, and under the
+  // test-results folder they can pass Windows' 260-character limit.
+  const profile = await mkdtemp(join(tmpdir(), 'ms-e2e-'));
   // The full Chromium build: the headless shell answers "installable" for any page.
-  const context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), { channel: 'chromium', baseURL });
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', baseURL });
   try {
     const page = context.pages()[0] ?? (await context.newPage());
     const errors = trackErrors(page);
@@ -25,7 +31,7 @@ test('Chrome considers the app installable and offers it; the install button app
 
     await page.addInitScript(() => addEventListener('beforeinstallprompt', () => ((window as unknown as { offered: boolean }).offered = true)));
     await page.goto('/');
-    await expect(page.getByText('Η εφαρμογή είναι έτοιμη να λειτουργεί και χωρίς σύνδεση.')).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
@@ -52,21 +58,29 @@ test('Chrome considers the app installable and offers it; the install button app
     // Chrome's real offer arrives and the sidebar shows the install button.
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { offered?: boolean }).offered), { timeout: 15_000 }).toBe(true);
     await expect(page.getByRole('complementary').getByRole('button', { name: 'Εγκατάσταση εφαρμογής' })).toBeVisible();
+    // …and in Settings, the install card offers the same button.
+    await page.getByRole('complementary').getByRole('link', { name: 'Ρυθμίσεις' }).click();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Εγκατάσταση εφαρμογής' })).toBeVisible();
     expectNoErrors(errors);
   } finally {
     await context.close();
+    await rm(profile, { recursive: true, force: true });
   }
 });
 
 test('the install button opens the browser dialog and follows the answer', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible();
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Ρυθμίσεις' })).toBeVisible();
 
-  // No offer (a private window never gets one) → no button, never a dead one.
+  // No offer (a private window never gets one) → no button, never a dead one;
+  // the Settings card explains where else to look instead.
   const sidebar = page.getByRole('complementary');
   const install = sidebar.getByRole('button', { name: 'Εγκατάσταση εφαρμογής' });
+  const cardButton = page.getByRole('main').getByRole('button', { name: 'Εγκατάσταση εφαρμογής' });
   await expect(install).toBeHidden();
+  await expect(cardButton).toBeHidden();
+  await expect(page.getByText('Ο browser δεν έχει προτείνει ακόμη εγκατάσταση.')).toBeVisible();
 
   // Chrome's offer arrives → the button appears and opens the browser's dialog.
   const offer = (outcome: 'accepted' | 'dismissed') =>
@@ -82,7 +96,10 @@ test('the install button opens the browser dialog and follows the answer', async
 
   // The app keeps the offer for its own button instead of Chrome's mini-bar.
   expect(await offer('dismissed')).toBe(true);
+  await expect(cardButton).toBeVisible();
+  await expect(page.getByText('Ο browser δεν έχει προτείνει ακόμη εγκατάσταση.')).toBeHidden();
   await install.click();
+  await expect(cardButton).toBeHidden();
   await expect(install).toBeHidden(); // an offer can be used only once
   expect(await page.evaluate(() => (window as unknown as { prompted: number }).prompted)).toBe(1);
   await expect(page.getByText('Η εφαρμογή εγκαταστάθηκε.')).toBeHidden();

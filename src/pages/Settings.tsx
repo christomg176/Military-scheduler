@@ -18,6 +18,7 @@ import { Card } from '../ui/components/Card';
 import { ConfirmDialog } from '../ui/components/ConfirmDialog';
 import { PageHeader } from '../ui/components/PageHeader';
 import { ThemeToggle } from '../ui/layout/ThemeToggle';
+import { InstallCard } from '../ui/layout/PwaStatus';
 
 const t = el.settings;
 
@@ -275,6 +276,7 @@ export function Settings() {
             <ThemeToggle />
           </div>
         </Card>
+        <InstallCard />
         <RulesCard />
         <StorageCard />
         <BackupCard />
