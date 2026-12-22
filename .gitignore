@@ -6,3 +6,6 @@ coverage
 .vite
 test-results
 playwright-report
+dist-windows
+dist-android
+release

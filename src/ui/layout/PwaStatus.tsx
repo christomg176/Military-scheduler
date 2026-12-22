@@ -4,9 +4,12 @@ import { browserCanInstall, promptInstall, useInstallPrompt, useInstalled, useOn
 import { toast } from '../../state/toast';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { IS_PACKAGED_APP, PLATFORM } from '../../lib/platform';
 
-/** Registers the service worker and offers a new version when one is ready. */
-export function UpdatePrompt() {
+/** Registers the service worker and offers a new version when one is ready (website only). */
+export const UpdatePrompt = IS_PACKAGED_APP ? () => null : WebUpdatePrompt;
+
+function WebUpdatePrompt() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -34,7 +37,8 @@ export function UpdatePrompt() {
 /** Small "offline" pill: reassurance that everything keeps working. */
 export function OfflineBadge() {
   const online = useOnline();
-  if (online) return null;
+  // The packaged apps never use the network, so there is nothing to reassure about.
+  if (online || IS_PACKAGED_APP) return null;
   return (
     <span
       role="status"
@@ -49,7 +53,7 @@ export function OfflineBadge() {
 /** Shown only when the browser offers to install the app. */
 export function InstallButton({ className = 'w-full justify-center' }: { className?: string }) {
   const offer = useInstallPrompt();
-  if (!offer) return null;
+  if (!offer || IS_PACKAGED_APP) return null;
   return (
     <Button
       variant="secondary"
@@ -72,6 +76,9 @@ export function InstallCard() {
   const offer = useInstallPrompt();
   const installed = useInstalled();
   let body;
+  if (PLATFORM === 'windows' || PLATFORM === 'android') {
+    return <PackagedAppCard platform={PLATFORM} />;
+  }
   if (installed) {
     body = <p>Η εφαρμογή είναι εγκατεστημένη και τρέχει στο δικό της παράθυρο.</p>;
   } else if (offer) {
@@ -115,6 +122,30 @@ export function InstallCard() {
       }
     >
       <div className="space-y-3 text-sm">{body}</div>
+    </Card>
+  );
+}
+
+/** Settings card in the packaged apps: how updates and data work there. */
+function PackagedAppCard({ platform }: { platform: 'windows' | 'android' }) {
+  const windows = platform === 'windows';
+  return (
+    <Card
+      title={
+        <span className="flex items-center gap-2">
+          <MonitorDown className="h-4 w-4" aria-hidden /> {windows ? 'Εφαρμογή Windows' : 'Εφαρμογή Android'}
+        </span>
+      }
+    >
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        <li>Η εφαρμογή είναι εγκατεστημένη και λειτουργεί εξ ολοκλήρου χωρίς σύνδεση· δεν επικοινωνεί με το διαδίκτυο.</li>
+        <li>
+          {windows
+            ? 'Νέα έκδοση: τρέξτε το νέο πρόγραμμα εγκατάστασης· τα δεδομένα διατηρούνται, ακόμη και αν απεγκαταστήσετε την εφαρμογή.'
+            : 'Νέα έκδοση: εγκαταστήστε το νέο αρχείο .apk πάνω από το παλιό· τα δεδομένα διατηρούνται. Η απεγκατάσταση της εφαρμογής διαγράφει τα δεδομένα της, οπότε κρατήστε πρώτα αντίγραφο ασφαλείας.'}
+        </li>
+        <li>Τα δεδομένα της εφαρμογής είναι χωριστά από την έκδοση του browser. Για μεταφορά: «Εξαγωγή αντιγράφου» στη μία, «Επαναφορά από αντίγραφο» στην άλλη.</li>
+      </ul>
     </Card>
   );
 }

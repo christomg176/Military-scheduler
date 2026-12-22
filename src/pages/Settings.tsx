@@ -19,6 +19,7 @@ import { ConfirmDialog } from '../ui/components/ConfirmDialog';
 import { PageHeader } from '../ui/components/PageHeader';
 import { ThemeToggle } from '../ui/layout/ThemeToggle';
 import { InstallCard } from '../ui/layout/PwaStatus';
+import { IS_PACKAGED_APP, PLATFORM } from '../lib/platform';
 
 const t = el.settings;
 
@@ -31,7 +32,8 @@ function formatBytes(n: number): string {
 function StorageCard() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [usage, setUsage] = useState<{ usage: number; quota: number } | null>(null);
-  const supported = typeof navigator !== 'undefined' && !!navigator.storage?.persisted;
+  // The packaged apps keep their data in the app's own storage; persistence is a browser concern.
+  const supported = !IS_PACKAGED_APP && typeof navigator !== 'undefined' && !!navigator.storage?.persisted;
 
   useEffect(() => {
     if (!supported) return;
@@ -51,7 +53,7 @@ function StorageCard() {
       <div className="space-y-3 text-sm">
         <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          {t.storageWarning}
+          {PLATFORM === 'windows' ? t.storageWarningWindows : PLATFORM === 'android' ? t.storageWarningAndroid : t.storageWarning}
         </p>
         {supported && persisted !== null && (
           <p className="flex items-center gap-2">

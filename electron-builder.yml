@@ -1,0 +1,36 @@
+# Windows installer: `npm run build:windows` → release/Ypiresies-Setup-<version>.exe
+appId: local.ypiresies.scheduler
+productName: Πρόγραμμα Υπηρεσιών
+executableName: Ypiresies
+copyright: Πρόγραμμα Υπηρεσιών
+directories:
+  output: release
+  buildResources: build-resources
+# Everything the app needs is bundled by Vite into dist-windows/.
+files:
+  - desktop/**
+  - dist-windows/**
+  - package.json
+  - "!node_modules/**"
+npmRebuild: false
+# Chromium's interface languages: Greek and English only.
+electronLanguages: [el, en-US]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: public/pwa-512x512.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Πρόγραμμα Υπηρεσιών
+  # Uninstalling keeps the soldiers, duties and history.
+  deleteAppDataOnUninstall: false
+  language: "1032"
+  installerLanguages: [el_GR]
+  # A few installer strings have no Greek translation; NSIS uses English for them.
+  warningsAsErrors: false
+  artifactName: Ypiresies-Setup-${version}.${ext}

@@ -7,6 +7,7 @@ import { Toaster } from '../components/Toaster';
 import { NAV } from './nav';
 import { ThemeToggle } from './ThemeToggle';
 import { InstallButton, OfflineBadge, UpdatePrompt } from './PwaStatus';
+import { IS_PACKAGED_APP } from '../../lib/platform';
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -96,9 +97,11 @@ export function AppLayout() {
               </button>
             </div>
             <NavLinks onNavigate={() => setOpen(false)} />
-            <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-              <InstallButton />
-            </div>
+            {!IS_PACKAGED_APP && (
+              <div className="border-t border-slate-200 p-3 empty:hidden dark:border-slate-800">
+                <InstallButton />
+              </div>
+            )}
           </aside>
         </div>
       )}
