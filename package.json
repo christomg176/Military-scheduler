@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "Δίκαιος προγραμματισμός υπηρεσιών, χωρίς σύνδεση",
   "author": "Πρόγραμμα Υπηρεσιών",
+  "license": "MIT",
   "main": "desktop/main.cjs",
   "appUpdates": {
     "feed": "",

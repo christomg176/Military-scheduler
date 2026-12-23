@@ -2,6 +2,10 @@
 
 A local-first, offline app with a Greek interface for fair military duty scheduling. One codebase ships as a website/PWA, a **Windows program** (installer and portable .exe) and an **Android app** (APK and Google Play AAB). All data stays on the device (IndexedDB). There is no server, no account and no cloud, and each device keeps its own database; move data between devices with a backup file.
 
+**Download for Windows 10 / 11:** [latest release](https://github.com/christomg176/Military-scheduler/releases/latest) → `SmartMilitaryScheduler-Setup.exe` (installer) or `SmartMilitaryScheduler-Portable.exe` (no installation). Windows may warn that the file is unsigned: **More info → Run anyway**.
+
+License: [MIT](LICENSE).
+
 ## Run
 
 ```bash
