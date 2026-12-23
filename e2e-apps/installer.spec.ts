@@ -47,6 +47,12 @@ function removeLeftovers(dir: string) {
   `);
 }
 
+/** Runs an installer silently: its exit code, or why Windows could not start it (e.g. an antivirus holding the new file). */
+function runSetup(setup: string, args: string[]): number | string {
+  const r = spawnSync(setup, args);
+  return r.error ? `${r.error.message} (${setup})` : (r.status ?? `ended by ${r.signal}`);
+}
+
 async function openInstalled(exe: string) {
   const env = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined && e[0] !== 'MS_TEST_USER_DATA'));
   const app = await electron.launch({ executablePath: exe, env });
@@ -71,7 +77,7 @@ test('installer: upgrade keeps the data; uninstall removes the program but keeps
   const desktopShortcut = join(desktopDir(), `${NAME}.lnk`);
   try {
     // 1. Install 0.9.0 silently into a folder of the test's choice.
-    expect(spawnSync(OLD_SETUP, ['/S', `/D=${target}`]).status).toBe(0);
+    expect(runSetup(OLD_SETUP, ['/S', `/D=${target}`])).toBe(0);
     expect(existsSync(exe)).toBe(true);
     expect(uninstallEntry()).toBe(`0.9.0|${exe}`);
 
@@ -85,14 +91,14 @@ test('installer: upgrade keeps the data; uninstall removes the program but keeps
     await old.app.close();
 
     // 2. Install the current version over it, the way a user runs the new installer.
-    expect(spawnSync(NEW_SETUP, ['/S']).status).toBe(0);
+    expect(runSetup(NEW_SETUP, ['/S'])).toBe(0);
     expect(uninstallEntry()).toBe(`${VERSION}|${exe}`);
     expect(existsSync(desktopShortcut)).toBe(true);
     expect(existsSync(startMenuShortcut())).toBe(true);
 
     const upgraded = await openInstalled(exe);
     await openFromMenu(upgraded.page, 'Ρυθμίσεις');
-    await expect(upgraded.page.locator('dd').filter({ hasText: /^1\.0\.0$/ }).first()).toBeVisible();
+    await expect(upgraded.page.locator('dd').filter({ hasText: new RegExp(`^${VERSION.replaceAll('.', '\\.')}$`) }).first()).toBeVisible();
     await openFromMenu(upgraded.page, 'Στρατιώτες');
     await expect(upgraded.page.getByRole('link', { name: 'Πριν την Ενημέρωση', exact: true })).toBeVisible();
     expectNoErrors(upgraded.errors);

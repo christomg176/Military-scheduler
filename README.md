@@ -4,6 +4,8 @@ A local-first, offline app with a Greek interface for fair military duty schedul
 
 **Download for Windows 10 / 11:** [latest release](https://github.com/christomg176/Military-scheduler/releases/latest) → `SmartMilitaryScheduler-Setup.exe` (installer) or `SmartMilitaryScheduler-Portable.exe` (no installation). Windows may warn that the file is unsigned: **More info → Run anyway**.
 
+**Download for Android 8+:** the same release → `SmartMilitaryScheduler.apk`. Open it on the phone and allow installing from that app (browser or Files) when Android asks.
+
 License: [MIT](LICENSE).
 
 ## Run
@@ -158,13 +160,13 @@ The same app also ships as installable programs that carry all their files and w
 
 ### Versions and signing
 
-- The version comes from `package.json` (`1.0.0`): Windows shows it in Apps, Android uses it as versionName and `major*10000 + minor*100 + patch` as versionCode (1.0.0 → 10000). Raise it for every release.
+- The version comes from `package.json`: Windows shows it in Apps, Android uses it as versionName and `major*10000 + minor*100 + patch` as versionCode (1.0.1 → 10001). Raise it for every release.
 - **Android signing key**: release builds are signed with `~/.military-scheduler-signing/release.jks`; its passwords are in `keystore.properties` next to it (fields `storeFile`, `storePassword`, `keyAlias`, `keyPassword`; another location can be given with `MS_ANDROID_SIGNING`). The folder is outside the project and never committed. **Back it up.** Every update must be signed with the same key, and on Google Play it is your upload key. Without the folder the build produces `-unsigned` files, which Android refuses to install.
 - To create a key on a new machine: `keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias ypiresies -keyalg RSA -keysize 4096 -validity 10000`, then write `keystore.properties` as above.
 
 ### Continuous integration
 
-`.github/workflows/build.yml` runs on GitHub: tests and browser tests on Linux; the Windows build with all program tests (packaged, portable, install → upgrade → uninstall) on a Windows machine; the Android build on Linux. Each run keeps the files as downloadable artifacts (Actions → the run → Artifacts). Pushing a tag such as `v1.0.1` publishes a GitHub release with the **Windows** files and `latest.json`; the Android files stay artifacts until the app has been tested on a phone. For signed Android files add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+`.github/workflows/build.yml` runs on GitHub: tests and browser tests on Linux; the Windows build with all program tests (packaged, portable, install → upgrade → uninstall) on a Windows machine; the Android build on Linux. Each run keeps the files as downloadable artifacts (Actions → the run → Artifacts). Pushing a tag such as `v1.0.1` publishes a GitHub release with the **Windows** files and `latest.json`. The signing key is not on GitHub, so the CI's Android files are unsigned test builds; the release APK is built and signed locally and added to the release by hand (step 5 of [Publishing on GitHub](#publishing-on-github)). To have CI sign them instead, add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ### Publishing on GitHub
 
@@ -182,6 +184,7 @@ The same app also ships as installable programs that carry all their files and w
    ```
    When the run finishes, **Releases** has `v1.0.0` with `SmartMilitaryScheduler-Setup.exe`, `SmartMilitaryScheduler-Portable.exe` and `latest.json`. Share the link `https://github.com/<user>/<repo>/releases/latest`.
 4. Every later release: change the code, raise `"version"` in `package.json` (e.g. `1.0.1`), commit, push, then tag `v1.0.1` and push the tag. The build stops if the tag and the version differ. Users who switched on **Έλεγχος για νέα έκδοση** see the new version at their next start.
+5. Android: on the tagged commit run `npm run build:android` (signed with the local key), then on GitHub open the release → **Edit** → attach `release/SmartMilitaryScheduler.apk` → **Update release**. Always sign with the same key, or phones refuse the update.
 
 Use the files GitHub builds for the public release, not the ones from a local `npm run build:windows`: only the GitHub builds know the update address. A private repository works the same, but its releases (and update checks) are visible only to people with access.
 

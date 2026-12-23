@@ -11,13 +11,15 @@ import { addSoldier, expectNoErrors, trackErrors } from '../e2e/helpers';
  */
 
 const PORT = 4184;
-const BASE = `http://localhost:${PORT}`;
+// 127.0.0.1, not localhost: on Windows localhost can mean ::1 or 127.0.0.1, and
+// under load Node's fetch may give up on the one the server does not listen on.
+const BASE = `http://127.0.0.1:${PORT}`;
 let server: ChildProcess;
 
 test.use({ ...devices['Pixel 7'] });
 
 test.beforeAll(async () => {
-  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'android', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'android', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
   await expect.poll(() => fetch(BASE).then((r) => r.ok, () => false), { timeout: 30_000 }).toBe(true);
 });
 test.afterAll(() => {

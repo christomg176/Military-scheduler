@@ -18,6 +18,10 @@ files:
   - package.json
   - "!node_modules/**"
 npmRebuild: false
+# No electron-updater: the app's own update notice (desktop/updates.cjs) only
+# tells the user. Without this, electron-builder adds an unused
+# resources/app-update.yml because the project is on GitHub.
+publish: null
 # Chromium's interface languages: Greek and English only.
 electronLanguages: [el, en-US]
 # Hardening switches baked into the program: it cannot be run as a plain
