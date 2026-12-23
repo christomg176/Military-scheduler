@@ -56,9 +56,20 @@ const shot = async (name: string) => {
 /** Waits until a window of Android itself (share sheet, file picker) has the focus and is on screen. */
 async function expectSystemWindow(window: RegExp, name: string): Promise<void> {
   await expect.poll(focus, { timeout: 30_000 }).toMatch(window);
-  await dev().wait({ pkg: (await focus()).split('/')[0] }, { timeout: 30_000 });
+  const current = await focus();
+  test.info().annotations.push({ type: name, description: current });
+  await dev().wait({ pkg: current.split('/')[0], clickable: true }, { timeout: 30_000 });
+  // Let the window finish drawing for the screenshot (the emulator draws in software).
+  await new Promise((r) => setTimeout(r, 1500));
   await shot(name);
 }
+
+/**
+ * Debug builds log every answer from Android to the page's console, also the
+ * expected "Share canceled" when the share sheet is closed without choosing
+ * (the app handles it; release builds do not log). Everything else counts.
+ */
+const appErrors = (errors: string[]) => errors.filter((e) => e !== 'console: {message: Share canceled}');
 
 /** Starts the app and returns the page inside its WebView (debug builds only). */
 async function launch(): Promise<Page> {
@@ -247,7 +258,7 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   await expect(page.getByRole('link', { name: 'Προσωρινός Δοκιμής', exact: true })).toHaveCount(0);
   for (const name of SOLDIERS) await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
   expect(outside).toEqual([]);
-  expectNoErrors(errors);
+  expectNoErrors(appErrors(errors));
 
   // Killed and started again: everything is still there.
   const next = dev().waitForEvent('webview', { predicate: (w) => w.pkg() === PKG, timeout: 90_000 });
@@ -262,6 +273,6 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   await shot('after-restart');
 
   expect(outside).toEqual([]);
-  expectNoErrors(errors);
+  expectNoErrors(appErrors(errors));
   expect(await sh('logcat -b crash -d')).not.toContain(PKG);
 });
