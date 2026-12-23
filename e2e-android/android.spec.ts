@@ -45,6 +45,23 @@ const installed = async () => (await sh(`pm list packages ${PKG}`)).split(/\r?\n
 /** The window that has the focus, e.g. "local.ypiresies.scheduler/local.ypiresies.scheduler.MainActivity". */
 const focus = async () => /mCurrentFocus=Window\{\S+ \S+ ([^}\s]+)\}/.exec(await sh('dumpsys window'))?.[1] ?? '';
 const start = () => sh(`am start -W -n ${ACTIVITY}`);
+/**
+ * Starts (or brings back) the app and waits until it has the focus. Asks again
+ * while it has not: right after an emulator boots Android can drop the first start.
+ */
+async function openApp(): Promise<void> {
+  await start();
+  await expect
+    .poll(
+      async () => {
+        const current = await focus();
+        if (!current.includes(PKG)) await start();
+        return current;
+      },
+      { timeout: 90_000, intervals: [2_000, 5_000] },
+    )
+    .toContain(PKG);
+}
 const uninstall = async () => {
   if (await installed()) await sh(`pm uninstall ${PKG}`);
 };
@@ -73,7 +90,7 @@ const appErrors = (errors: string[]) => errors.filter((e) => e !== 'console: {me
 
 /** Starts the app and returns the page inside its WebView (debug builds only). */
 async function launch(): Promise<Page> {
-  await start();
+  await openApp();
   const webview = await dev().webView({ pkg: PKG }, { timeout: 90_000 });
   return webview.page();
 }
@@ -121,7 +138,25 @@ test.beforeAll(async () => {
     skipReason = `${PKG} is installed on ${device.model()}: the test would uninstall it and delete its data.`;
     return;
   }
+  // A freshly booted emulator is still settling: wait until it has finished
+  // booting, its screen is on and unlocked, and some window has the focus.
+  await expect.poll(() => sh('getprop sys.boot_completed'), { timeout: 180_000 }).toBe('1');
+  await sh('input keyevent KEYCODE_WAKEUP');
+  await sh('wm dismiss-keyguard');
+  await expect.poll(focus, { timeout: 180_000 }).not.toBe('');
   await sh('logcat -b all -c');
+});
+
+/** When a test fails, keep what was on the screen and what Android was doing. */
+// Playwright needs the fixtures argument written as an object pattern, even when unused.
+// eslint-disable-next-line no-empty-pattern
+test.afterEach(async ({}, testInfo) => {
+  if (!device || skipReason || testInfo.status === testInfo.expectedStatus) return;
+  await device.screenshot({ path: testInfo.outputPath('failure.png') }).catch(() => undefined);
+  const windows = await sh('dumpsys window').catch((e: unknown) => String(e));
+  const focusLines = windows.split(/\r?\n/).filter((l) => /mCurrentFocus|mFocusedApp|mFocusedWindow/.test(l));
+  const log = await sh('logcat -d -t 300').catch((e: unknown) => String(e));
+  await testInfo.attach('android-state.txt', { body: [...focusLines, '', log].join('\n'), contentType: 'text/plain' });
 });
 
 test.afterAll(async () => {
@@ -138,8 +173,7 @@ test('release APK: installs, starts, shows the app, no permissions, not a debug 
   expect(info).toContain(`versionName=${VERSION}`);
   expect(info).not.toContain('android.permission.INTERNET');
 
-  await start();
-  await expect.poll(focus, { timeout: 30_000 }).toContain(PKG);
+  await openApp();
   // The page itself, read through Android's accessibility tree (no debugging in release builds).
   await dev().wait({ pkg: PKG, text: /Αρχική/ }, { timeout: 90_000 });
   await shot('release-home');
@@ -221,8 +255,7 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   await expect.poll(focus).not.toContain(PKG);
   expect(await sh(`pidof ${PKG}`)).toMatch(/^\d+/);
   await shot('in-background');
-  await start();
-  await expect.poll(focus).toContain(PKG);
+  await openApp();
   await expect(page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible();
 
   // Leaving the app wrote an automatic copy with all the data into the app's private storage.
@@ -263,7 +296,7 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   // Killed and started again: everything is still there.
   const next = dev().waitForEvent('webview', { predicate: (w) => w.pkg() === PKG, timeout: 90_000 });
   await sh(`am force-stop ${PKG}`);
-  await start();
+  await openApp();
   page = await (await next).page();
   errors = trackErrors(page);
   outside = trackOutside(page);
