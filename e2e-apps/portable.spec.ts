@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import type { DesktopInfo } from '../src/platform/windows/bridge';
  * SmartMilitaryScheduler-data next to the .exe.
  */
 
+const VERSION = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string }).version;
 const RELEASE = join(import.meta.dirname, '..', 'release');
 const PORTABLE = join(RELEASE, 'SmartMilitaryScheduler-Portable.exe');
 const UNPACKED = join(RELEASE, 'win-unpacked', 'Ypiresies.exe');
@@ -72,7 +73,7 @@ test('portable .exe from its own folder: starts, keeps its data next to itself',
     const evaluate = async <T,>(expression: string): Promise<T> => (await cdp<{ result: { value: T } }>(page!.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
     await expect.poll(() => evaluate<string>("document.querySelector('h1')?.textContent ?? ''"), { timeout: 30_000 }).toBe('Αρχική');
     const info = await evaluate<DesktopInfo>('window.desktop.info()');
-    expect(info).toMatchObject({ version: '1.0.0', portable: true, dataDir: join(folder, 'SmartMilitaryScheduler-data') });
+    expect(info).toMatchObject({ version: VERSION, portable: true, dataDir: join(folder, 'SmartMilitaryScheduler-data') });
     await expect.poll(async () => (existsSync(info.dataDir) ? await readdir(info.dataDir) : []), { timeout: 30_000 }).toContain('IndexedDB');
 
     // Closed like the window's close button: the .exe cleans up its unpacked copy and exits.

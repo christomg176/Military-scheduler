@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -18,6 +18,7 @@ import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/he
  */
 
 const ROOT = join(import.meta.dirname, '..');
+const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
 const NEW_SETUP = join(ROOT, 'release', 'SmartMilitaryScheduler-Setup.exe');
 const OLD_DIR = join(ROOT, 'release', 'upgrade-test');
 const OLD_SETUP = join(OLD_DIR, 'SmartMilitaryScheduler-Setup.exe');
@@ -83,9 +84,9 @@ test('installer: upgrade keeps the data; uninstall removes the program but keeps
     expectNoErrors(old.errors);
     await old.app.close();
 
-    // 2. Install 1.0.0 over it, the way a user runs the new installer.
+    // 2. Install the current version over it, the way a user runs the new installer.
     expect(spawnSync(NEW_SETUP, ['/S']).status).toBe(0);
-    expect(uninstallEntry()).toBe(`1.0.0|${exe}`);
+    expect(uninstallEntry()).toBe(`${VERSION}|${exe}`);
     expect(existsSync(desktopShortcut)).toBe(true);
     expect(existsSync(startMenuShortcut())).toBe(true);
 

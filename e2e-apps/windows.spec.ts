@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import type {} from '../src/platform/windows/bridge';
  * after it is closed and opened again.
  */
 
+const VERSION = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string }).version;
 const PACKAGED = join(import.meta.dirname, '..', 'release', 'win-unpacked', 'Ypiresies.exe');
 
 const variants = [
@@ -27,7 +28,8 @@ for (const variant of variants) {
     const open = async () => {
       const app = await electron.launch({
         ...variant.launch,
-        env: { ...process.env, MS_TEST_USER_DATA: profile, MS_TEST_DOWNLOAD_DIR: downloads },
+        // MS_UPDATE_FEED '': as a build without an update address, even when CI built this one with it.
+        env: { ...process.env, MS_TEST_USER_DATA: profile, MS_TEST_DOWNLOAD_DIR: downloads, MS_UPDATE_FEED: '' },
       });
       const page = await app.firstWindow();
       const outside: string[] = [];
@@ -57,7 +59,7 @@ for (const variant of variants) {
       expect(await page.evaluate(() => [typeof (window as unknown as { require?: unknown }).require, typeof (window as unknown as { process?: unknown }).process])).toEqual(['undefined', 'undefined']);
       expect(await page.evaluate(() => Object.keys(window.desktop ?? {}).sort())).toEqual(['checkForUpdates', 'info', 'openUpdate', 'setUpdateChecks']);
       const info = await page.evaluate(() => window.desktop!.info());
-      expect(info).toEqual({ version: '1.0.0', portable: false, dataDir: profile, updates: { configured: false, enabled: false } });
+      expect(info).toEqual({ version: VERSION, portable: false, dataDir: profile, updates: { configured: false, enabled: false } });
       // The app asks that its storage is never cleared to free space, and Windows' Chromium grants it.
       await expect.poll(() => page.evaluate(() => navigator.storage.persisted())).toBe(true);
 
@@ -108,18 +110,27 @@ for (const variant of variants) {
   });
 }
 
-/** A local stand-in for the update address: serves latest.json and counts requests. */
+/**
+ * A local stand-in for the update address, shaped like GitHub Releases:
+ * …/releases/latest/download/latest.json redirects to the file itself.
+ * Counts the downloads of the file.
+ */
 async function feedServer(version: string) {
   const { createServer } = await import('node:http');
   let hits = 0;
   const server = createServer((req, res) => {
+    if (req.url === '/releases/latest/download/latest.json') {
+      res.writeHead(302, { location: '/assets/latest.json' });
+      res.end();
+      return;
+    }
     hits += 1;
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ version, url: 'https://example.org/SmartMilitaryScheduler-Setup.exe', notes: 'Δοκιμαστική σημείωση έκδοσης' }));
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const port = (server.address() as { port: number }).port;
-  return { url: `http://127.0.0.1:${port}/latest.json`, hits: () => hits, close: () => new Promise((r) => server.close(r)) };
+  return { url: `http://127.0.0.1:${port}/releases/latest/download/latest.json`, hits: () => hits, close: () => new Promise((r) => server.close(r)) };
 }
 
 for (const variant of variants) {

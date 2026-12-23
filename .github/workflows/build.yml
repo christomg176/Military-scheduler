@@ -2,7 +2,15 @@
 #   test     – type check, lint, unit tests, browser tests (Linux)
 #   windows  – installer + portable .exe, tested as installed programs (Windows)
 #   android  – APK + AAB (Linux, Android SDK)
-#   release  – on a version tag (v1.0.1 …): a GitHub release with all files
+#   release  – on a version tag (v1.0.1 …): a GitHub release with the Windows
+#              files. Android is built and kept as an artifact, but not yet
+#              published (it is still to be tested on a real phone).
+#
+# A release: raise "version" in package.json, commit, then
+#   git tag v1.0.1 && git push origin main v1.0.1
+# The tag must match the version (v + package.json version), or the build stops.
+# Release builds carry this repository's update address, so the Windows app can
+# tell users about the next release (only if they switch the check on).
 #
 # Signing the Android files needs four repository secrets (Settings → Secrets
 # and variables → Actions); without them the APK/AAB are built unsigned:
@@ -56,6 +64,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Release settings (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version (expected v$version)."
+            exit 1
+          fi
+          repo="https://github.com/$GITHUB_REPOSITORY/releases/latest"
+          npm pkg set "appUpdates.feed=$repo/download/latest.json" "appUpdates.download=$repo"
       - run: npm run build:windows
       # The installed program, the packaged program, the portable .exe and a real install → upgrade → uninstall.
       - run: npx playwright install chromium
@@ -75,6 +94,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # Built on every push so it keeps working, but not part of releases yet.
   android:
     needs: test
     runs-on: ubuntu-latest
@@ -112,16 +132,27 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, android]
+    needs: windows
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: files
-          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
           files: files/*
           generate_release_notes: true
+          body: |
+            ## Λήψη για Windows 10 / 11
+
+            - **SmartMilitaryScheduler-Setup.exe**: εγκατάσταση (χωρίς δικαιώματα διαχειριστή), με συντομεύσεις στο μενού Έναρξη και στην επιφάνεια εργασίας.
+            - **SmartMilitaryScheduler-Portable.exe**: χωρίς εγκατάσταση, π.χ. από USB. Τα δεδομένα μένουν στον φάκελο `SmartMilitaryScheduler-data` δίπλα στο .exe.
+
+            Τα αρχεία δεν έχουν ψηφιακή υπογραφή, οπότε τα Windows μπορεί να εμφανίσουν «Τα Windows προστάτευσαν τον υπολογιστή σας»: επιλέξτε **Περισσότερες πληροφορίες → Εκτέλεση οπωσδήποτε**.
+
+            Αναβάθμιση: τρέξτε το νέο Setup.exe· τα δεδομένα διατηρούνται. Όλα τα δεδομένα μένουν στον υπολογιστή, χωρίς λογαριασμό και χωρίς σύνδεση.
+
+            `latest.json` is the small file the program reads for update notices.

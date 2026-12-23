@@ -134,7 +134,7 @@ The same app also ships as installable programs that carry all their files and w
 - The files are not code-signed, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. A code-signing certificate removes this (`win.certificateFile` in electron-builder).
 - **Updating**: run the newer installer; it replaces the program and keeps the data. Data lives in `%APPDATA%\SmartMilitaryScheduler` (shown in **Ρυθμίσεις**) and is also kept on uninstall. For the portable copy, replace only the .exe.
 - **Security**: the page runs sandboxed with context isolation and no Node.js. `desktop/preload.cjs` gives it four functions (version/data folder, update check on/off, check, open the download), and the program answers only its own page. Files are opened through the normal file picker and saved through the normal Save-as dialog: the page never gets file-system access. The program serves its files on a private `app://` address with a strict content-security policy, blocks every other request, opens no other windows, and has its Electron fuses set (no "run as Node", no `NODE_OPTIONS`, loads only its own integrity-checked `app.asar`).
-- **Update notices (optional)**: set `appUpdates.feed` (https address of `latest.json`) and `appUpdates.download` (https link to the new installer) in `package.json` before building. `npm run build:windows` then writes `release/latest.json`; publish it at the `feed` address with each release. Users see a **Έλεγχος για νέα έκδοση** switch in Ρυθμίσεις, **off by default**; when on, the program fetches that one file once per start and shows «Νέα έκδοση … διαθέσιμη» with a **Λήψη** button that opens the download in the browser. It never downloads or installs anything by itself. With the two fields empty (as now) the app never checks and shows no switch. With GitHub Releases, for example: feed `https://github.com/<user>/<repo>/releases/latest/download/latest.json`, download `https://github.com/<user>/<repo>/releases/latest/download/SmartMilitaryScheduler-Setup.exe`.
+- **Update notices (optional)**: set `appUpdates.feed` (https address of `latest.json`) and `appUpdates.download` (https link to the new installer) in `package.json` before building. `npm run build:windows` then writes `release/latest.json`; publish it at the `feed` address with each release. Users see a **Έλεγχος για νέα έκδοση** switch in Ρυθμίσεις, **off by default**; when on, the program fetches that one file once per start and shows «Νέα έκδοση … διαθέσιμη» with a **Λήψη** button that opens the download in the browser. It never downloads or installs anything by itself. With the two fields empty (as in the repository, and in local builds) the app never checks and shows no switch. **Release builds made on GitHub fill both in automatically** for their own repository (see [Publishing on GitHub](#publishing-on-github)): feed `https://github.com/<user>/<repo>/releases/latest/download/latest.json`, download `https://github.com/<user>/<repo>/releases/latest` (the latest release page, with both .exe files).
 
 ### Android (phones and tablets, Android 8+)
 
@@ -160,7 +160,26 @@ The same app also ships as installable programs that carry all their files and w
 
 ### Continuous integration
 
-`.github/workflows/build.yml` runs on GitHub: tests and browser tests on Linux; the Windows build with all program tests (packaged, portable, install → upgrade → uninstall) on a Windows machine; the Android build on Linux. Each run keeps the files as downloadable artifacts, and pushing a tag such as `v1.0.1` publishes a GitHub release with them. For signed Android files add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+`.github/workflows/build.yml` runs on GitHub: tests and browser tests on Linux; the Windows build with all program tests (packaged, portable, install → upgrade → uninstall) on a Windows machine; the Android build on Linux. Each run keeps the files as downloadable artifacts (Actions → the run → Artifacts). Pushing a tag such as `v1.0.1` publishes a GitHub release with the **Windows** files and `latest.json`; the Android files stay artifacts until the app has been tested on a phone. For signed Android files add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+### Publishing on GitHub
+
+1. On github.com: **New repository** (e.g. `ypiresies`), public or private, **without** a README, .gitignore or license (the project has them).
+2. In the project folder:
+   ```
+   git remote add origin https://github.com/<user>/<repo>.git
+   git push -u origin main
+   ```
+   The **Actions** tab then shows the first build (about 15–20 minutes). It must be green before releasing.
+3. The first release, version `1.0.0` from `package.json`:
+   ```
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+   When the run finishes, **Releases** has `v1.0.0` with `SmartMilitaryScheduler-Setup.exe`, `SmartMilitaryScheduler-Portable.exe` and `latest.json`. Share the link `https://github.com/<user>/<repo>/releases/latest`.
+4. Every later release: change the code, raise `"version"` in `package.json` (e.g. `1.0.1`), commit, push, then tag `v1.0.1` and push the tag. The build stops if the tag and the version differ. Users who switched on **Έλεγχος για νέα έκδοση** see the new version at their next start.
+
+Use the files GitHub builds for the public release, not the ones from a local `npm run build:windows`: only the GitHub builds know the update address. A private repository works the same, but its releases (and update checks) are visible only to people with access.
 
 ### Stores
 
