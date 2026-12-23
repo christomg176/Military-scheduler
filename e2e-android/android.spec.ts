@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _android as android, expect, test, type AndroidDevice, type Page } from '@playwright/test';
+import { _android as android, expect, test, type AndroidDevice, type Page, type TestInfo } from '@playwright/test';
 import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/helpers';
 
 /*
@@ -42,8 +42,16 @@ test.describe.configure({ mode: 'serial' });
 const dev = (): AndroidDevice => device!;
 const sh = async (command: string): Promise<string> => (await dev().shell(command)).toString().trim();
 const installed = async () => (await sh(`pm list packages ${PKG}`)).split(/\r?\n/).includes(`package:${PKG}`);
-/** The window that has the focus, e.g. "local.ypiresies.scheduler/local.ypiresies.scheduler.MainActivity". */
-const focus = async () => /mCurrentFocus=Window\{\S+ \S+ ([^}\s]+)\}/.exec(await sh('dumpsys window'))?.[1] ?? '';
+/**
+ * What is in front: the window that has the focus, e.g.
+ * "local.ypiresies.scheduler/local.ypiresies.scheduler.MainActivity", or, while
+ * no window has it (a freshly booted emulator can stay so for minutes), the
+ * activity Android has resumed on top.
+ */
+const focus = async () =>
+  /mCurrentFocus=Window\{\S+ \S+ ([^}\s]+)\}/.exec(await sh('dumpsys window'))?.[1] ??
+  /topResumedActivity=ActivityRecord\{\S+ \S+ ([^}\s]+)/.exec(await sh('dumpsys activity activities'))?.[1] ??
+  '';
 const start = () => sh(`am start -W -n ${ACTIVITY}`);
 /**
  * Starts (or brings back) the app and waits until it has the focus. Asks again
@@ -122,7 +130,8 @@ function signForTest(unsigned: string): string {
   return join(dir, 'signed.apk');
 }
 
-test.beforeAll(async () => {
+// eslint-disable-next-line no-empty-pattern
+test.beforeAll(async ({}, testInfo) => {
   try {
     [device] = await android.devices();
   } catch {
@@ -139,24 +148,41 @@ test.beforeAll(async () => {
     return;
   }
   // A freshly booted emulator is still settling: wait until it has finished
-  // booting, its screen is on and unlocked, and some window has the focus.
-  await expect.poll(() => sh('getprop sys.boot_completed'), { timeout: 180_000 }).toBe('1');
-  await sh('input keyevent KEYCODE_WAKEUP');
-  await sh('wm dismiss-keyguard');
-  await expect.poll(focus, { timeout: 180_000 }).not.toBe('');
+  // booting and something is in front, waking and unlocking the screen and
+  // going to the home screen meanwhile.
+  try {
+    await expect.poll(() => sh('getprop sys.boot_completed'), { timeout: 180_000 }).toBe('1');
+    const ready = async () => {
+      await sh('input keyevent KEYCODE_WAKEUP');
+      await sh('wm dismiss-keyguard');
+      const current = await focus();
+      if (!current) await sh('input keyevent KEYCODE_HOME');
+      return current;
+    };
+    await expect.poll(ready, { timeout: 180_000, intervals: [2_000, 5_000] }).not.toBe('');
+  } catch (error) {
+    await saveState(testInfo, 'setup');
+    throw error;
+  }
   await sh('logcat -b all -c');
 });
+
+/** Keeps what was on the screen and what Android was doing (the CI uploads test-results/android). */
+async function saveState(testInfo: TestInfo, name: string): Promise<void> {
+  await dev().screenshot({ path: testInfo.outputPath(`${name}-failure.png`) }).catch(() => undefined);
+  const windows = await sh('dumpsys window').catch((e: unknown) => String(e));
+  const activities = await sh('dumpsys activity activities').catch((e: unknown) => String(e));
+  const lines = `${windows}\n${activities}`.split(/\r?\n/).filter((l) => /mCurrentFocus|mFocusedApp|mFocusedWindow|ResumedActivity|mWakefulness|mDreamingLockscreen/.test(l));
+  const log = await sh('logcat -d -t 400').catch((e: unknown) => String(e));
+  writeFileSync(testInfo.outputPath(`${name}-android-state.txt`), [...lines, '', log].join('\n'));
+}
 
 /** When a test fails, keep what was on the screen and what Android was doing. */
 // Playwright needs the fixtures argument written as an object pattern, even when unused.
 // eslint-disable-next-line no-empty-pattern
 test.afterEach(async ({}, testInfo) => {
   if (!device || skipReason || testInfo.status === testInfo.expectedStatus) return;
-  await device.screenshot({ path: testInfo.outputPath('failure.png') }).catch(() => undefined);
-  const windows = await sh('dumpsys window').catch((e: unknown) => String(e));
-  const focusLines = windows.split(/\r?\n/).filter((l) => /mCurrentFocus|mFocusedApp|mFocusedWindow/.test(l));
-  const log = await sh('logcat -d -t 300').catch((e: unknown) => String(e));
-  await testInfo.attach('android-state.txt', { body: [...focusLines, '', log].join('\n'), contentType: 'text/plain' });
+  await saveState(testInfo, 'test');
 });
 
 test.afterAll(async () => {
