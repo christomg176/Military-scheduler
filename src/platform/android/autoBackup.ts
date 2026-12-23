@@ -34,6 +34,10 @@ function dayFile(iso: string): string {
 
 async function listFiles(): Promise<string[]> {
   try {
+    // Look first whether the folder exists (the app's own folder always does):
+    // reading a folder that is not there yet, on a fresh install, is an error.
+    const { files: top } = await Filesystem.readdir({ path: '', directory: Directory.Data });
+    if (!top.some((f) => f.name === DIR)) return [];
     const { files } = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
     return files
       .map((f) => f.name)

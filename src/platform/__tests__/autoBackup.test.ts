@@ -1,3 +1,4 @@
+import { Filesystem } from '@capacitor/filesystem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/schema';
 import { makeSoldier } from '../../test/factories';
@@ -18,6 +19,8 @@ vi.mock('@capacitor/filesystem', () => ({
       return { data: files.get(path)! };
     }),
     readdir: vi.fn(async ({ path }: { path: string }) => {
+      // The app's own folder always exists and lists its sub-folders.
+      if (path === '') return { files: [...new Set([...files.keys()].map((k) => k.split('/')[0]))].map((name) => ({ name, type: 'directory' })) };
       const names = [...files.keys()].filter((k) => k.startsWith(`${path}/`)).map((k) => k.slice(path.length + 1));
       if (!names.length) throw new Error('Directory does not exist');
       return { files: names.map((name) => ({ name })) };
@@ -35,6 +38,12 @@ beforeEach(async () => {
 });
 
 describe('Android automatic copies', () => {
+  it('a fresh install lists no copies without reading a folder that does not exist', async () => {
+    vi.mocked(Filesystem.readdir).mockClear();
+    expect(await listAutoBackups()).toEqual([]);
+    expect(vi.mocked(Filesystem.readdir).mock.calls.map(([o]) => o.path)).toEqual(['']);
+  });
+
   it('never saves an empty database (so it cannot overwrite a real copy)', async () => {
     expect(await saveAutoBackup()).toBe('skipped');
     expect(files.size).toBe(0);

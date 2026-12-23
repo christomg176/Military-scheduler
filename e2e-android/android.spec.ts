@@ -53,6 +53,13 @@ const shot = async (name: string) => {
   await dev().screenshot({ path: test.info().outputPath(`${String(shots).padStart(2, '0')}-${name}.png`) });
 };
 
+/** Waits until a window of Android itself (share sheet, file picker) has the focus and is on screen. */
+async function expectSystemWindow(window: RegExp, name: string): Promise<void> {
+  await expect.poll(focus, { timeout: 30_000 }).toMatch(window);
+  await dev().wait({ pkg: (await focus()).split('/')[0] }, { timeout: 30_000 });
+  await shot(name);
+}
+
 /** Starts the app and returns the page inside its WebView (debug builds only). */
 async function launch(): Promise<Page> {
   await start();
@@ -182,8 +189,7 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   await page.getByRole('link', { name: 'Εξαγωγή', exact: true }).click();
   await expect(page.getByText(/7 αναθέσεις στην περίοδο/)).toBeVisible();
   await page.getByRole('button', { name: /Λήψη Excel/ }).click();
-  await expect.poll(focus, { timeout: 30_000 }).toMatch(/chooser|intentresolver|resolver/i);
-  await shot('share-sheet');
+  await expectSystemWindow(/chooser|intentresolver/i, 'share-sheet');
   expect(await sh(`run-as ${PKG} ls cache/exports`)).toMatch(/\.xlsx/);
   await dev().input.press('Back');
   await expect.poll(focus).toContain(PKG);
@@ -223,8 +229,7 @@ test('debug APK in its WebView: schedule, back button, background, copies, share
   // Import: the button opens Android's own file picker; Back cancels it.
   await openFromMenu(page, 'Εισαγωγή από Excel');
   await page.getByRole('button', { name: 'Επιλογή αρχείου' }).click();
-  await expect.poll(focus, { timeout: 30_000 }).toMatch(/documentsui/i);
-  await shot('file-picker');
+  await expectSystemWindow(/documentsui/i, 'file-picker');
   await dev().input.press('Back');
   await expect.poll(focus).toContain(PKG);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
