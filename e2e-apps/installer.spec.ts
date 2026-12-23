@@ -62,7 +62,7 @@ test('installer: upgrade keeps the data; uninstall removes the program but keeps
 
   // An older version of the same program (same app id), built once.
   if (!existsSync(OLD_SETUP)) {
-    const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'electron-builder', 'cli.js'), '--win', 'nsis', '-c.extraMetadata.version=0.9.0', `-c.directories.output=${OLD_DIR}`], { cwd: ROOT, stdio: 'inherit' });
+    const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'electron-builder', 'cli.js'), '--win', 'nsis', '--publish', 'never', '-c.extraMetadata.version=0.9.0', `-c.directories.output=${OLD_DIR}`], { cwd: ROOT, stdio: 'inherit' });
     expect(r.status).toBe(0);
   }
 
