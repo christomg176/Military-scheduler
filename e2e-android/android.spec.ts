@@ -8,7 +8,8 @@ import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/he
 /*
  * The real Android app on an Android emulator (or a phone), with adb:
  *  1. the release APK, as users get it: installs, starts, shows the app,
- *     asks for no permissions, and its WebView cannot be inspected;
+ *     asks for no permissions, is not a debug build (private files cannot be
+ *     read, the WebView cannot be inspected);
  *  2. the debug APK, driven inside its WebView like a user would: soldiers,
  *     a duty, a generated week, the back button, leaving and reopening the
  *     app, the automatic copies on the device, the share sheet for exports,
@@ -110,7 +111,7 @@ test.afterAll(async () => {
   await device?.close();
 });
 
-test('release APK: installs, starts, shows the app, no permissions, WebView not inspectable', async () => {
+test('release APK: installs, starts, shows the app, no permissions, not a debug build', async () => {
   test.skip(!!skipReason, skipReason);
   const apk = existsSync(SIGNED_APK) ? SIGNED_APK : signForTest(UNSIGNED_APK);
   await uninstall();
@@ -126,7 +127,12 @@ test('release APK: installs, starts, shows the app, no permissions, WebView not 
   await shot('release-home');
   const pid = await sh(`pidof ${PKG}`);
   expect(pid).toMatch(/^\d+/);
-  expect(await sh('cat /proc/net/unix')).not.toContain(`webview_devtools_remote_${pid}`);
+  // Not a debug build: Android does not let anyone read the app's private files.
+  expect(info).not.toMatch(/flags=\[[^\]]*\bDEBUGGABLE\b/);
+  expect(await sh(`run-as ${PKG} id 2>&1`)).toMatch(/not debuggable/i);
+  // Its WebView cannot be inspected. (Developer builds of Android, such as the
+  // emulator images, allow inspecting every WebView, so only on normal builds.)
+  if ((await sh('getprop ro.build.type')) === 'user') expect(await sh('cat /proc/net/unix')).not.toContain(`webview_devtools_remote_${pid}`);
   expect(await sh('logcat -b crash -d')).not.toContain(PKG);
   await uninstall();
 });
