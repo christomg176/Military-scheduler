@@ -28,8 +28,9 @@
     "e2e:windows": "vite build --mode windows && playwright test -c playwright.apps.config.ts windows",
     "build:android": "tsc -b && vite build --mode android && cap sync android && node scripts/android.mjs",
     "build:android:debug": "vite build --mode android && cap sync android && node scripts/android.mjs debug",
+    "e2e:android": "playwright test -c playwright.android.config.ts",
     "e2e:apps": "vite build --mode windows && vite build --mode android && playwright test -c playwright.apps.config.ts",
-    "test:all": "npm run typecheck && npm run lint && npm run test && npm run e2e && npm run e2e:apps"
+    "test:all": "npm run typecheck && npm run lint && npm run test && npm run e2e && npm run e2e:apps && npm run e2e:android"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

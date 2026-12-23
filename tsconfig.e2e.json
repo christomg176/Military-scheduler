@@ -21,6 +21,7 @@
   },
   "include": [
     "e2e",
-    "e2e-apps"
+    "e2e-apps",
+    "e2e-android"
   ]
 }

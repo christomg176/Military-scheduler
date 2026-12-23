@@ -1,0 +1,256 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { _android as android, expect, test, type AndroidDevice, type Page } from '@playwright/test';
+import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/helpers';
+
+/*
+ * The real Android app on an Android emulator (or a phone), with adb:
+ *  1. the release APK, as users get it: installs, starts, shows the app,
+ *     asks for no permissions, and its WebView cannot be inspected;
+ *  2. the debug APK, driven inside its WebView like a user would: soldiers,
+ *     a duty, a generated week, the back button, leaving and reopening the
+ *     app, the automatic copies on the device, the share sheet for exports,
+ *     Android's file picker, restore from a file, and data kept after the app
+ *     is killed.
+ * `npm run e2e:android`; on GitHub it runs on an emulator (build.yml).
+ *
+ * The test uninstalls and installs the app, which deletes its data. It
+ * therefore refuses to run on a real phone that already has the app.
+ */
+
+const PKG = 'local.ypiresies.scheduler';
+const ACTIVITY = `${PKG}/.MainActivity`;
+const ROOT = join(import.meta.dirname, '..');
+const RELEASE = join(ROOT, 'release');
+const DEBUG_APK = join(RELEASE, 'SmartMilitaryScheduler-debug.apk');
+const SIGNED_APK = join(RELEASE, 'SmartMilitaryScheduler.apk');
+const UNSIGNED_APK = join(RELEASE, 'SmartMilitaryScheduler-unsigned.apk');
+const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+
+const SOLDIERS = ['Δοκιμάκης Άλφα', 'Δοκιμάκης Βήτα', 'Δοκιμάκης Γάμμα', 'Δοκιμάκης Δέλτα'];
+const DUTY = 'Σκοπιά Δοκιμής';
+
+let device: AndroidDevice | undefined;
+let skipReason = '';
+let shots = 0;
+
+test.describe.configure({ mode: 'serial' });
+
+const dev = (): AndroidDevice => device!;
+const sh = async (command: string): Promise<string> => (await dev().shell(command)).toString().trim();
+const installed = async () => (await sh(`pm list packages ${PKG}`)).split(/\r?\n/).includes(`package:${PKG}`);
+/** The window that has the focus, e.g. "local.ypiresies.scheduler/local.ypiresies.scheduler.MainActivity". */
+const focus = async () => /mCurrentFocus=Window\{\S+ \S+ ([^}\s]+)\}/.exec(await sh('dumpsys window'))?.[1] ?? '';
+const start = () => sh(`am start -W -n ${ACTIVITY}`);
+const uninstall = async () => {
+  if (await installed()) await sh(`pm uninstall ${PKG}`);
+};
+const shot = async (name: string) => {
+  shots += 1;
+  await dev().screenshot({ path: test.info().outputPath(`${String(shots).padStart(2, '0')}-${name}.png`) });
+};
+
+/** Starts the app and returns the page inside its WebView (debug builds only). */
+async function launch(): Promise<Page> {
+  await start();
+  const webview = await dev().webView({ pkg: PKG }, { timeout: 90_000 });
+  return webview.page();
+}
+
+function trackOutside(page: Page): string[] {
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    if (!/^(https:\/\/localhost\/|blob:|data:)/.test(r.url())) outside.push(r.url());
+  });
+  return outside;
+}
+
+function nextMonday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Signs the unsigned release APK with a throwaway key, as CI has no signing key. */
+function signForTest(unsigned: string): string {
+  const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? '';
+  const versions = readdirSync(join(sdk, 'build-tools')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const tools = join(sdk, 'build-tools', versions.at(-1)!);
+  const dir = mkdtempSync(join(tmpdir(), 'ms-apk-'));
+  const key = join(dir, 'test.jks');
+  execFileSync('keytool', ['-genkeypair', '-keystore', key, '-storetype', 'PKCS12', '-storepass', 'testtest', '-keypass', 'testtest', '-alias', 'test', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '1', '-dname', 'CN=Test'], { stdio: 'ignore' });
+  execFileSync(join(tools, 'zipalign'), ['-p', '-f', '4', unsigned, join(dir, 'aligned.apk')]);
+  execFileSync(join(tools, 'apksigner'), ['sign', '--ks', key, '--ks-pass', 'pass:testtest', '--out', join(dir, 'signed.apk'), join(dir, 'aligned.apk')]);
+  return join(dir, 'signed.apk');
+}
+
+test.beforeAll(async () => {
+  try {
+    [device] = await android.devices();
+  } catch {
+    // no adb server running
+  }
+  if (!device) {
+    skipReason = 'No Android device or emulator connected (adb devices).';
+    return;
+  }
+  device.setDefaultTimeout(30_000);
+  const emulator = device.serial().startsWith('emulator-') || (await sh('getprop ro.kernel.qemu')) === '1';
+  if (!emulator && (await installed())) {
+    skipReason = `${PKG} is installed on ${device.model()}: the test would uninstall it and delete its data.`;
+    return;
+  }
+  await sh('logcat -b all -c');
+});
+
+test.afterAll(async () => {
+  if (device && !skipReason) await uninstall();
+  await device?.close();
+});
+
+test('release APK: installs, starts, shows the app, no permissions, WebView not inspectable', async () => {
+  test.skip(!!skipReason, skipReason);
+  const apk = existsSync(SIGNED_APK) ? SIGNED_APK : signForTest(UNSIGNED_APK);
+  await uninstall();
+  await dev().installApk(apk);
+  const info = await sh(`dumpsys package ${PKG}`);
+  expect(info).toContain(`versionName=${VERSION}`);
+  expect(info).not.toContain('android.permission.INTERNET');
+
+  await start();
+  await expect.poll(focus, { timeout: 30_000 }).toContain(PKG);
+  // The page itself, read through Android's accessibility tree (no debugging in release builds).
+  await dev().wait({ pkg: PKG, text: /Αρχική/ }, { timeout: 90_000 });
+  await shot('release-home');
+  const pid = await sh(`pidof ${PKG}`);
+  expect(pid).toMatch(/^\d+/);
+  expect(await sh('cat /proc/net/unix')).not.toContain(`webview_devtools_remote_${pid}`);
+  expect(await sh('logcat -b crash -d')).not.toContain(PKG);
+  await uninstall();
+});
+
+test('debug APK in its WebView: schedule, back button, background, copies, share sheet, file picker, restore, data kept', async () => {
+  test.skip(!!skipReason, skipReason);
+  test.skip(!existsSync(DEBUG_APK), 'Run `npm run build:android:debug` first');
+  await uninstall();
+  await dev().installApk(DEBUG_APK);
+  let page = await launch();
+  let errors = trackErrors(page);
+  let outside = trackOutside(page);
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible({ timeout: 60_000 });
+  expect(page.url()).toBe('https://localhost/');
+  expect(await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((r) => r.length) ?? 0)).toBe(0);
+  await shot('home');
+
+  await openFromMenu(page, 'Ρυθμίσεις');
+  await expect(page.getByRole('heading', { name: 'Εφαρμογή Android' })).toBeVisible();
+
+  // Soldiers, a duty and a generated week, as on a phone.
+  await openFromMenu(page, 'Στρατιώτες');
+  for (const name of SOLDIERS) await addSoldier(page, name);
+  await shot('soldiers');
+  await openFromMenu(page, 'Υπηρεσίες');
+  await page.getByRole('button', { name: /ΝΕΑ ΥΠΗΡΕΣΙΑ/ }).click();
+  const dutyDialog = page.getByRole('dialog');
+  await dutyDialog.getByLabel(/Όνομα υπηρεσίας/).fill(DUTY);
+  await dutyDialog.getByLabel('Κατηγορία', { exact: true }).fill('Φρουρά');
+  await dutyDialog.getByLabel('Ώρα έναρξης', { exact: true }).fill('08:00');
+  await dutyDialog.getByLabel('Ώρα λήξης', { exact: true }).fill('20:00');
+  await dutyDialog.getByRole('button', { name: 'Αποθήκευση' }).click();
+  await expect(dutyDialog).toBeHidden();
+
+  await openFromMenu(page, 'Νέο πρόγραμμα');
+  await page.getByLabel(/^Έναρξη/).fill(nextMonday());
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /Επόμενο/ }).click();
+  await page.getByRole('button', { name: /Δημιουργία προγράμματος/ }).click();
+  await expect(page.getByRole('heading', { name: 'Προεπισκόπηση προγράμματος' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Κάλυψη θέσεων').locator('xpath=preceding-sibling::*[1]')).toHaveText('7/7');
+  await page.getByRole('button', { name: /Αποθήκευση προγράμματος/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Πρόγραμμα' })).toBeVisible();
+  await shot('schedule');
+
+  // Export: Android's share sheet opens with the Excel file; Back closes it.
+  await page.getByRole('link', { name: 'Εξαγωγή', exact: true }).click();
+  await expect(page.getByText(/7 αναθέσεις στην περίοδο/)).toBeVisible();
+  await page.getByRole('button', { name: /Λήψη Excel/ }).click();
+  await expect.poll(focus, { timeout: 30_000 }).toMatch(/chooser|intentresolver|resolver/i);
+  await shot('share-sheet');
+  expect(await sh(`run-as ${PKG} ls cache/exports`)).toMatch(/\.xlsx/);
+  await dev().input.press('Back');
+  await expect.poll(focus).toContain(PKG);
+
+  // Back button: closes the menu first, then goes to the previous page.
+  await openFromMenu(page, 'Στρατιώτες');
+  await page.getByRole('button', { name: 'Μενού' }).click();
+  await expect(page.locator('[data-drawer]')).toBeVisible();
+  await dev().input.press('Back');
+  await expect(page.locator('[data-drawer]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Στρατιώτες' })).toBeVisible();
+  await dev().input.press('Back');
+  await expect(page.getByRole('heading', { level: 1, name: 'Εξαγωγή' })).toBeVisible();
+
+  // On the home page Back leaves the app running in the background; opening it again resumes it.
+  await openFromMenu(page, 'Αρχική');
+  await dev().input.press('Back');
+  await expect.poll(focus).not.toContain(PKG);
+  expect(await sh(`pidof ${PKG}`)).toMatch(/^\d+/);
+  await shot('in-background');
+  await start();
+  await expect.poll(focus).toContain(PKG);
+  await expect(page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible();
+
+  // Leaving the app wrote an automatic copy with all the data into the app's private storage.
+  await expect.poll(async () => sh(`run-as ${PKG} ls files/auto-backup`), { timeout: 30_000 }).toMatch(/\d{4}-\d{2}-\d{2}\.json/);
+  const copyName = /\d{4}-\d{2}-\d{2}\.json/.exec(await sh(`run-as ${PKG} ls files/auto-backup`))![0];
+  const copyText = await sh(`run-as ${PKG} cat files/auto-backup/${copyName}`);
+  const copy = JSON.parse(copyText) as { data: { soldiers: { fullName?: string; name?: string }[]; assignments: unknown[] } };
+  expect(copy.data.soldiers).toHaveLength(SOLDIERS.length);
+  expect(copy.data.assignments).toHaveLength(7);
+  await openFromMenu(page, 'Ρυθμίσεις');
+  const auto = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Αυτόματα αντίγραφα στη συσκευή' }) });
+  await expect(auto.getByText(/4 στρατιώτες · \d+ υπηρεσίες · 7 αναθέσεις/)).toBeVisible();
+  await shot('auto-copies');
+
+  // Import: the button opens Android's own file picker; Back cancels it.
+  await openFromMenu(page, 'Εισαγωγή από Excel');
+  await page.getByRole('button', { name: 'Επιλογή αρχείου' }).click();
+  await expect.poll(focus, { timeout: 30_000 }).toMatch(/documentsui/i);
+  await shot('file-picker');
+  await dev().input.press('Back');
+  await expect.poll(focus).toContain(PKG);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  // Restore from a backup file (the device's own copy): a soldier added afterwards disappears.
+  await openFromMenu(page, 'Στρατιώτες');
+  await addSoldier(page, 'Προσωρινός Δοκιμής');
+  await openFromMenu(page, 'Ρυθμίσεις');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Επαναφορά από αντίγραφο' }).click()]);
+  await chooser.setFiles({ name: copyName, mimeType: 'application/json', buffer: Buffer.from(copyText) });
+  const confirm = page.getByRole('dialog', { name: 'Επαναφορά δεδομένων' });
+  await confirm.getByRole('button', { name: 'Επαναφορά από αντίγραφο' }).click();
+  await expect(page.getByText('Η επαναφορά ολοκληρώθηκε.')).toBeVisible();
+  await openFromMenu(page, 'Στρατιώτες');
+  await expect(page.getByRole('link', { name: 'Προσωρινός Δοκιμής', exact: true })).toHaveCount(0);
+  for (const name of SOLDIERS) await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  expect(outside).toEqual([]);
+  expectNoErrors(errors);
+
+  // Killed and started again: everything is still there.
+  const next = dev().waitForEvent('webview', { predicate: (w) => w.pkg() === PKG, timeout: 90_000 });
+  await sh(`am force-stop ${PKG}`);
+  await start();
+  page = await (await next).page();
+  errors = trackErrors(page);
+  outside = trackOutside(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible({ timeout: 60_000 });
+  await openFromMenu(page, 'Στρατιώτες');
+  for (const name of SOLDIERS) await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  await shot('after-restart');
+
+  expect(outside).toEqual([]);
+  expectNoErrors(errors);
+  expect(await sh('logcat -b crash -d')).not.toContain(PKG);
+});
