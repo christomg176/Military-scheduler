@@ -47,6 +47,22 @@ test('Android build: starts on a phone screen, no service worker, no outside req
   await page.reload();
   await expect(page.getByRole('link', { name: 'Δοκιμαστικός Android', exact: true })).toBeVisible();
 
+  // The automatic copy on the device lists today's copy with the new soldier, and can be restored.
+  await page.getByRole('button', { name: 'Μενού' }).click();
+  await page.getByRole('link', { name: 'Ρυθμίσεις', exact: true }).click();
+  const auto = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Αυτόματα αντίγραφα στη συσκευή' }) });
+  await expect(auto.getByText(/1 στρατιώτες · \d+ υπηρεσίες · 0 αναθέσεις/)).toBeVisible();
+  await auto.getByRole('button', { name: 'Επαναφορά' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Επαναφορά από αυτόματο αντίγραφο' });
+  await confirm.getByRole('button', { name: 'Επαναφορά' }).click();
+  await expect(page.getByText('Η επαναφορά ολοκληρώθηκε.')).toBeVisible();
+
+  // The mobile menu closes with Escape (what Android's back button sends).
+  await page.getByRole('button', { name: 'Μενού' }).click();
+  await expect(page.locator('[data-drawer]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-drawer]')).toHaveCount(0);
+
   expect(outside).toEqual([]);
   expectNoErrors(errors);
 });

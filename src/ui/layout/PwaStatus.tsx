@@ -4,10 +4,16 @@ import { browserCanInstall, promptInstall, useInstallPrompt, useInstalled, useOn
 import { toast } from '../../state/toast';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { IS_PACKAGED_APP, PLATFORM } from '../../lib/platform';
+import { IS_PACKAGED_APP, PLATFORM } from '../../platform';
+import { DesktopUpdateNotice, DesktopUpdateSettings } from '../../platform/windows/DesktopUpdates';
+import { useDesktopInfo } from '../../platform/windows/useDesktopInfo';
 
-/** Registers the service worker and offers a new version when one is ready (website only). */
-export const UpdatePrompt = IS_PACKAGED_APP ? () => null : WebUpdatePrompt;
+/**
+ * New versions: the website offers the new service worker; the Windows app
+ * tells about a newer installer (only if the user allowed the check);
+ * Android updates come as a new APK or from the store.
+ */
+export const UpdatePrompt = PLATFORM === 'windows' ? DesktopUpdateNotice : IS_PACKAGED_APP ? () => null : WebUpdatePrompt;
 
 function WebUpdatePrompt() {
   const {
@@ -126,26 +132,40 @@ export function InstallCard() {
   );
 }
 
-/** Settings card in the packaged apps: how updates and data work there. */
+/** Settings card in the packaged apps: version, where the data is, how updates work. */
 function PackagedAppCard({ platform }: { platform: 'windows' | 'android' }) {
   const windows = platform === 'windows';
+  const [info, setInfo] = useDesktopInfo();
   return (
     <Card
       title={
         <span className="flex items-center gap-2">
-          <MonitorDown className="h-4 w-4" aria-hidden /> {windows ? 'Εφαρμογή Windows' : 'Εφαρμογή Android'}
+          <MonitorDown className="h-4 w-4" aria-hidden /> {windows ? (info?.portable ? 'Εφαρμογή Windows (φορητή)' : 'Εφαρμογή Windows') : 'Εφαρμογή Android'}
         </span>
       }
     >
-      <ul className="list-disc space-y-1 pl-5 text-sm">
-        <li>Η εφαρμογή είναι εγκατεστημένη και λειτουργεί εξ ολοκλήρου χωρίς σύνδεση· δεν επικοινωνεί με το διαδίκτυο.</li>
-        <li>
-          {windows
-            ? 'Νέα έκδοση: τρέξτε το νέο πρόγραμμα εγκατάστασης· τα δεδομένα διατηρούνται, ακόμη και αν απεγκαταστήσετε την εφαρμογή.'
-            : 'Νέα έκδοση: εγκαταστήστε το νέο αρχείο .apk πάνω από το παλιό· τα δεδομένα διατηρούνται. Η απεγκατάσταση της εφαρμογής διαγράφει τα δεδομένα της, οπότε κρατήστε πρώτα αντίγραφο ασφαλείας.'}
-        </li>
-        <li>Τα δεδομένα της εφαρμογής είναι χωριστά από την έκδοση του browser. Για μεταφορά: «Εξαγωγή αντιγράφου» στη μία, «Επαναφορά από αντίγραφο» στην άλλη.</li>
-      </ul>
+      <div className="space-y-3 text-sm">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Η εφαρμογή είναι εγκατεστημένη και λειτουργεί εξ ολοκλήρου χωρίς σύνδεση· δεν στέλνει δεδομένα πουθενά.</li>
+          <li>
+            {!windows
+              ? 'Νέα έκδοση: εγκαταστήστε το νέο αρχείο .apk πάνω από το παλιό (ή ενημερώστε από το κατάστημα)· τα δεδομένα διατηρούνται. Η απεγκατάσταση της εφαρμογής διαγράφει τα δεδομένα της, οπότε κρατήστε πρώτα αντίγραφο ασφαλείας.'
+              : info?.portable
+                ? 'Φορητή έκδοση: τα δεδομένα αποθηκεύονται στον φάκελο SmartMilitaryScheduler-data δίπλα στο αρχείο .exe. Μεταφέρετε τον φάκελο μαζί με το .exe. Νέα έκδοση: αντικαταστήστε μόνο το .exe.'
+                : 'Νέα έκδοση: τρέξτε το νέο πρόγραμμα εγκατάστασης· τα δεδομένα διατηρούνται, ακόμη και αν απεγκαταστήσετε την εφαρμογή.'}
+          </li>
+          <li>Τα δεδομένα της εφαρμογής είναι χωριστά από την έκδοση του browser. Για μεταφορά: «Εξαγωγή αντιγράφου» στη μία, «Επαναφορά από αντίγραφο» στην άλλη.</li>
+        </ul>
+        {windows && info && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dt className="text-slate-500">Έκδοση</dt>
+            <dd>{info.version}</dd>
+            <dt className="text-slate-500">Φάκελος δεδομένων</dt>
+            <dd className="break-all font-mono text-xs" data-testid="data-dir">{info.dataDir}</dd>
+          </dl>
+        )}
+        {windows && info && <DesktopUpdateSettings info={info} onChange={setInfo} />}
+      </div>
     </Card>
   );
 }

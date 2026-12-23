@@ -9,7 +9,7 @@ import { cn } from '../../lib/cn';
 import { conflictTitle } from '../../lib/conflicts';
 import { addDaysIso, addMonthsIso, dateRange, endOfMonthIso, formatDateEl, formatDateTimeEl, isIsoDate, isWeekendDate, startOfMonthIso, startOfWeekIso, todayIso } from '../../lib/dates';
 import { scoreTone } from '../../lib/score';
-import { auditPeriod, finalizePeriod, removeAssignments, setLocked, unfinalizePeriods } from '../../services/editing';
+import { auditPeriod, ConflictError, finalizePeriod, previewMove, previewSwap, removeAssignments, setLocked, unfinalizePeriods, type ChangeConflict } from '../../services/editing';
 import type { RegenScope } from '../../services/regeneration';
 import { assignmentsBetween, buildFairnessReport, finalizedOverlapping } from '../../services/scheduling';
 import { assignmentEntries, buildGrid, dayTotals, type Grid } from '../../services/scheduleView';
@@ -20,12 +20,14 @@ import { Button } from '../../ui/components/Button';
 import { Card } from '../../ui/components/Card';
 import { TextField } from '../../ui/components/form';
 import { PageHeader } from '../../ui/components/PageHeader';
-import { CellFooter, EntryChip, PeriodGrid, type GridInteraction } from '../../ui/components/PeriodGrid';
+import { CellFooter, DropCell, EntryChip, PeriodGrid, type DropTarget, type GridInteraction } from '../../ui/components/PeriodGrid';
 import { Tabs } from '../../ui/components/Tabs';
 import { ConfirmDialog } from '../../ui/components/ConfirmDialog';
 import type { Assignment } from '../../validation/schemas';
 import { AddAssignmentDialog, type AddTarget } from './edit/AddAssignmentDialog';
 import { AssignmentDialog } from './edit/AssignmentDialog';
+import { DropDialog } from './edit/DropDialog';
+import { applyDrop, DROP_SUCCESS, type DropPlan } from './edit/drop';
 import { LockDialog } from './edit/LockDialog';
 import { RegenerateDialog } from './edit/RegenerateDialog';
 import { SoldierReportTable } from './SoldierReportTable';
@@ -72,7 +74,12 @@ export function SchedulePage() {
     <>
       <PageHeader
         title={el.nav.schedule}
-        subtitle="Οι αποθηκευμένες υπηρεσίες ανά ημέρα, εβδομάδα ή μήνα. Πατήστε ένα όνομα για αλλαγές ή μια κενή θέση για προσθήκη."
+        subtitle={
+          <>
+            Οι αποθηκευμένες υπηρεσίες ανά ημέρα, εβδομάδα ή μήνα. Πατήστε ένα όνομα για αλλαγές ή μια κενή θέση για προσθήκη.
+            <span className="hidden pointer-fine:inline"> Με το ποντίκι: σύρετε ένα όνομα σε άλλη θέση για μετακίνηση ή πάνω σε άλλο όνομα για ανταλλαγή.</span>
+          </>
+        }
         actions={
           <>
             <Link to={`/export?from=${start}&to=${end}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
@@ -118,6 +125,7 @@ type EditDialog =
   | { kind: 'finalize' }
   | { kind: 'unfinalize' }
   | { kind: 'deleteSelected' }
+  | { kind: 'drop'; plan: DropPlan; conflicts: ChangeConflict[] }
   | null;
 
 function isTyping(target: EventTarget | null): boolean {
@@ -193,6 +201,34 @@ function ScheduleEditor({ view, anchor, start, end, title, onDay }: { view: Excl
       setSelectedIds(next);
     },
     onAdd: (dutyId, date) => setDialog({ kind: 'add', target: { dutyId, date, dutyName: duties.find((d) => d.id === dutyId)?.name ?? '—' } }),
+    onDrop: (id, target) => void drop(id, target),
+  };
+
+  /** Drag and drop: saved at once when no rule is broken, otherwise the user confirms an override. */
+  const drop = async (id: string, target: DropTarget) => {
+    const a = assignments.find((x) => x.id === id);
+    if (!a) return;
+    const who = (x: Assignment) => byId.get(x.soldierId)?.fullName ?? x.soldierNameSnapshot;
+    let plan: DropPlan;
+    if (target.kind === 'entry') {
+      const b = assignments.find((x) => x.id === target.id);
+      if (!b || b.id === a.id || b.soldierId === a.soldierId) return;
+      const where = (x: Assignment) => `${duties.find((d) => d.id === x.dutyId)?.name ?? x.dutyNameSnapshot} ${formatDateEl(x.date, 'EEE dd/MM')}`;
+      plan = { kind: 'swap', a: a.id, b: b.id, label: `Ανταλλαγή: ${who(a)} (${where(a)}) ↔ ${who(b)} (${where(b)})` };
+    } else {
+      if (target.dutyId === a.dutyId && target.date === a.date) return;
+      plan = { kind: 'move', id: a.id, to: { dutyId: target.dutyId, date: target.date }, label: `${who(a)} → ${duties.find((d) => d.id === target.dutyId)?.name ?? '—'} ${formatDateEl(target.date, 'EEE dd/MM')}` };
+    }
+    try {
+      const check = plan.kind === 'move' ? await previewMove(db, plan.id, plan.to) : await previewSwap(db, plan.a, plan.b);
+      if (!check.ok) return toast.error(check.error);
+      if (check.conflicts.length) return setDialog({ kind: 'drop', plan, conflicts: check.conflicts });
+      recordChange(await applyDrop(plan));
+      toast.success(DROP_SUCCESS[plan.kind]);
+    } catch (e) {
+      if (e instanceof ConflictError) setDialog({ kind: 'drop', plan, conflicts: e.conflicts });
+      else toast.error((e as Error).message);
+    }
   };
 
   const bulkLock = async (lock: boolean) => {
@@ -346,6 +382,7 @@ function ScheduleEditor({ view, anchor, start, end, title, onDay }: { view: Excl
       {dialog?.kind === 'entry' && active && (
         <AssignmentDialog assignment={active} range={fairRange} assignments={assignments} soldiers={soldiers} duties={duties} conflicts={audit.get(active.id) ?? []} readOnlyDates={readOnlyDates} onClose={() => setDialog(null)} />
       )}
+      {dialog?.kind === 'drop' && <DropDialog plan={dialog.plan} conflicts={dialog.conflicts} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'add' && <AddAssignmentDialog target={dialog.target} range={fairRange} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'lock' && <LockDialog range={{ from: start, to: end }} assignments={assignments} duties={duties} readOnlyDates={readOnlyDates} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'regen' && (
@@ -393,7 +430,7 @@ function DayView({ grid, interaction }: { grid: Grid; interaction: GridInteracti
         const c = r.cells[date];
         const missing = Math.max(0, c.required - c.entries.length);
         return (
-          <article key={r.dutyId} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" style={{ borderLeft: `4px solid ${r.color}` }}>
+          <DropCell as="article" key={r.dutyId} row={r} date={date} interaction={interaction} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" style={{ borderLeft: `4px solid ${r.color}` }}>
             <header className="mb-2 flex items-start justify-between gap-2">
               <div>
                 <h3 className={cn('font-semibold', r.inactive && 'text-slate-500 dark:text-slate-400 line-through')}>{r.name}</h3>
@@ -414,7 +451,7 @@ function DayView({ grid, interaction }: { grid: Grid; interaction: GridInteracti
                 <CellFooter row={r} cell={c} interaction={interaction} />
               </li>
             </ul>
-          </article>
+          </DropCell>
         );
       })}
     </div>

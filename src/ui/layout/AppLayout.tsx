@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Menu, Shield, X } from 'lucide-react';
 import { el } from '../../i18n/el';
@@ -7,7 +7,8 @@ import { Toaster } from '../components/Toaster';
 import { NAV } from './nav';
 import { ThemeToggle } from './ThemeToggle';
 import { InstallButton, OfflineBadge, UpdatePrompt } from './PwaStatus';
-import { IS_PACKAGED_APP } from '../../lib/platform';
+import { IS_PACKAGED_APP } from '../../platform';
+import { usePlatformNavigation } from '../../platform/startup';
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -59,6 +60,14 @@ function Brand() {
 
 export function AppLayout() {
   const [open, setOpen] = useState(false);
+  usePlatformNavigation();
+  // Escape (and Android's back button) closes the side menu.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-200">
@@ -87,7 +96,7 @@ export function AppLayout() {
 
       {/* Mobile drawer */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 lg:hidden" data-drawer>
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900">
             <div className="flex items-center justify-between pr-3">

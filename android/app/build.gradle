@@ -46,7 +46,8 @@ android {
     buildTypes {
         release {
             if (signingProps.storeFile) signingConfig signingConfigs.release
-            minifyEnabled true
+            // No code shrinking: R8 could remove plugin classes that Capacitor finds by reflection.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

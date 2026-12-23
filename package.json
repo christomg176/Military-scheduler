@@ -1,14 +1,20 @@
 {
   "name": "military-scheduler",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Δίκαιος προγραμματισμός υπηρεσιών, χωρίς σύνδεση",
   "author": "Πρόγραμμα Υπηρεσιών",
   "main": "desktop/main.cjs",
+  "appUpdates": {
+    "feed": "",
+    "download": "",
+    "_comment": "Optional, Windows app update notices (README → Updates). feed: https address where latest.json is published; download: https link to the new installer. Both empty = the app never checks."
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
@@ -17,14 +23,16 @@
     "e2e": "npm run build && playwright test",
     "icons": "node scripts/generate-icons.mjs",
     "app:windows": "vite build --mode windows && electron .",
-    "build:windows": "tsc -b && vite build --mode windows && electron-builder --win",
+    "build:windows": "tsc -b && vite build --mode windows && electron-builder --win && node scripts/release-feed.mjs",
     "e2e:windows": "vite build --mode windows && playwright test -c playwright.apps.config.ts windows",
     "build:android": "tsc -b && vite build --mode android && cap sync android && node scripts/android.mjs",
     "build:android:debug": "vite build --mode android && cap sync android && node scripts/android.mjs debug",
-    "e2e:apps": "vite build --mode windows && vite build --mode android && playwright test -c playwright.apps.config.ts"
+    "e2e:apps": "vite build --mode windows && vite build --mode android && playwright test -c playwright.apps.config.ts",
+    "test:all": "npm run typecheck && npm run lint && npm run test && npm run e2e && npm run e2e:apps"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",

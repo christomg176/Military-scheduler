@@ -1,3 +1,4 @@
+import { useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { AlertTriangle, Lock, Plus } from 'lucide-react';
 import type { ViolationCode } from '../../engine';
 import { cn } from '../../lib/cn';
@@ -14,10 +15,63 @@ export interface GridInteraction {
   conflicts?: ReadonlyMap<string, ViolationCode[]>;
   /** Finalized days: nothing can be added or changed. */
   readOnlyDates?: ReadonlySet<string>;
+  /** Drag and drop (mouse): a name dropped on a cell moves it there, on another name swaps the two. */
+  onDrop?: (assignmentId: string, target: DropTarget) => void;
+}
+
+export type DropTarget = { kind: 'cell'; dutyId: string; date: string } | { kind: 'entry'; id: string };
+
+const DRAG_TYPE = 'application/x-ms-assignment';
+
+/** Entries that can be picked up or dropped on: editable, not locked, not on a finalized day. */
+function movable(entry: GridEntry, interaction?: GridInteraction): boolean {
+  return !!interaction?.onDrop && !interaction.selected && !entry.locked && !interaction.readOnlyDates?.has(entry.date);
+}
+
+/** Drop-zone handlers and the "something is dragged over me" state. */
+function useDropZone(enabled: boolean, onDropId: (id: string) => void) {
+  const [over, setOver] = useState(false);
+  if (!enabled) return { over: false, handlers: {} };
+  return {
+    over,
+    handlers: {
+      onDragOver: (e: DragEvent) => {
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        if (!over) setOver(true);
+      },
+      onDragLeave: (e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      },
+      onDrop: (e: DragEvent) => {
+        setOver(false);
+        const id = e.dataTransfer.getData(DRAG_TYPE);
+        if (!id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onDropId(id);
+      },
+    },
+  };
+}
+
+/** A grid cell (or a day-view card) that accepts dropped names. */
+export function DropCell({ as: Tag = 'td', row, date, interaction, className, style, children }: { as?: 'td' | 'article'; row: GridRow; date: string; interaction?: GridInteraction; className?: string; style?: CSSProperties; children: ReactNode }) {
+  const enabled = !!interaction?.onDrop && !interaction.selected && !interaction.readOnlyDates?.has(date) && !row.inactive;
+  const { over, handlers } = useDropZone(enabled, (id) => interaction!.onDrop!(id, { kind: 'cell', dutyId: row.dutyId, date }));
+  return (
+    <Tag className={cn(className, over && 'bg-brand-100 outline-2 -outline-offset-2 outline-brand-500 dark:bg-brand-900/40')} style={style} data-drop-cell={enabled ? `${row.dutyId}|${date}` : undefined} {...handlers}>
+      {children}
+    </Tag>
+  );
 }
 
 /** One person in a cell: a plain label, or a button when the grid is editable. */
 export function EntryChip({ entry, color, interaction, className }: { entry: GridEntry; color: string; interaction?: GridInteraction; className?: string }) {
+  const canMove = movable(entry, interaction);
+  const { over, handlers } = useDropZone(canMove, (id) => id !== entry.key && interaction!.onDrop!(id, { kind: 'entry', id: entry.key }));
   const codes = interaction?.conflicts?.get(entry.key);
   const selecting = !!interaction?.selected;
   const isSelected = !!interaction?.selected?.has(entry.key);
@@ -30,7 +84,7 @@ export function EntryChip({ entry, color, interaction, className }: { entry: Gri
       <span className="truncate">{entry.label}</span>
     </>
   );
-  const cls = cn('flex w-full items-center rounded px-1.5 py-0.5 text-left text-xs', !!codes?.length && 'ring-1 ring-red-400', isSelected && 'ring-2 ring-brand-600', className);
+  const cls = cn('flex w-full items-center rounded px-1.5 py-0.5 text-left text-xs', !!codes?.length && 'ring-1 ring-red-400', isSelected && 'ring-2 ring-brand-600', over && 'ring-2 ring-brand-500', canMove && 'cursor-grab active:cursor-grabbing', className);
   if (!interaction?.onEntry) {
     return (
       <span className={cls} style={{ backgroundColor: `${color}1f` }} title={title}>
@@ -47,6 +101,16 @@ export function EntryChip({ entry, color, interaction, className }: { entry: Gri
       aria-pressed={selecting ? isSelected : undefined}
       aria-label={`${entry.label}${entry.locked ? ', κλειδωμένη' : ''}${codes?.length ? `, ${conflictTitle(codes)}` : ''}`}
       onClick={() => interaction.onEntry?.(entry)}
+      draggable={canMove || undefined}
+      onDragStart={
+        canMove
+          ? (e) => {
+              e.dataTransfer.setData(DRAG_TYPE, entry.key);
+              e.dataTransfer.effectAllowed = 'move';
+            }
+          : undefined
+      }
+      {...handlers}
     >
       {body}
     </button>
@@ -119,7 +183,7 @@ export function PeriodGrid({ grid, onDateClick, caption, interaction }: { grid: 
               {grid.dates.map((d) => {
                 const c = r.cells[d];
                 return (
-                  <td key={d} className={cn('px-2 py-1.5', d === today && 'bg-brand-50/60 dark:bg-brand-950/20', c.required === 0 && c.entries.length === 0 && 'bg-slate-50/60 dark:bg-slate-800/20')}>
+                  <DropCell key={d} row={r} date={d} interaction={interaction} className={cn('px-2 py-1.5', d === today && 'bg-brand-50/60 dark:bg-brand-950/20', c.required === 0 && c.entries.length === 0 && 'bg-slate-50/60 dark:bg-slate-800/20')}>
                     <ul className="space-y-0.5">
                       {c.entries.map((e) => (
                         <li key={e.key}>
@@ -130,7 +194,7 @@ export function PeriodGrid({ grid, onDateClick, caption, interaction }: { grid: 
                         <CellFooter row={r} cell={c} interaction={interaction} />
                       </li>
                     </ul>
-                  </td>
+                  </DropCell>
                 );
               })}
             </tr>

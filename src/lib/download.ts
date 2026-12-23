@@ -1,10 +1,10 @@
-import { PLATFORM } from './platform';
+import { PLATFORM } from '../platform';
 import { toast } from '../state/toast';
 
 /** Saves a file: a browser download (website, Windows app: Save-as dialog) or Android's share sheet. */
 export function downloadBlob(blob: Blob, filename: string): void {
   if (PLATFORM === 'android') {
-    import('./nativeShare')
+    import('../platform/android/share')
       .then(({ shareFile }) => shareFile(blob, filename))
       .catch((e: unknown) => {
         console.error('Share failed:', e);

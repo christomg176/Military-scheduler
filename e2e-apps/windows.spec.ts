@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/helpers';
+import type {} from '../src/platform/windows/bridge';
 
 /*
  * The Windows app, driven like a user would: it opens offline from its own
@@ -52,9 +53,19 @@ for (const variant of variants) {
         }
       });
       expect(workers).toBe(0);
+      // Sandboxed page: no Node.js, and the bridge has exactly its four functions.
+      expect(await page.evaluate(() => [typeof (window as unknown as { require?: unknown }).require, typeof (window as unknown as { process?: unknown }).process])).toEqual(['undefined', 'undefined']);
+      expect(await page.evaluate(() => Object.keys(window.desktop ?? {}).sort())).toEqual(['checkForUpdates', 'info', 'openUpdate', 'setUpdateChecks']);
+      const info = await page.evaluate(() => window.desktop!.info());
+      expect(info).toEqual({ version: '1.0.0', portable: false, dataDir: profile, updates: { configured: false, enabled: false } });
+      // The app asks that its storage is never cleared to free space, and Windows' Chromium grants it.
+      await expect.poll(() => page.evaluate(() => navigator.storage.persisted())).toBe(true);
 
       await openFromMenu(page, 'Ρυθμίσεις');
       await expect(page.getByRole('heading', { name: 'Εφαρμογή Windows' })).toBeVisible();
+      await expect(page.getByTestId('data-dir')).toHaveText(profile);
+      // No update address in this build: nothing about update checks is offered.
+      await expect(page.getByText('Έλεγχος για νέα έκδοση')).toHaveCount(0);
       // Routes survive a reload (the app serves index.html for them).
       await page.reload();
       await expect(page.getByRole('heading', { level: 1, name: 'Ρυθμίσεις' })).toBeVisible();
@@ -93,6 +104,74 @@ for (const variant of variants) {
       await app?.close().catch(() => {});
       await rm(profile, { recursive: true, force: true }).catch(() => {});
       await rm(downloads, { recursive: true, force: true }).catch(() => {});
+    }
+  });
+}
+
+/** A local stand-in for the update address: serves latest.json and counts requests. */
+async function feedServer(version: string) {
+  const { createServer } = await import('node:http');
+  let hits = 0;
+  const server = createServer((req, res) => {
+    hits += 1;
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ version, url: 'https://example.org/SmartMilitaryScheduler-Setup.exe', notes: 'Δοκιμαστική σημείωση έκδοσης' }));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as { port: number }).port;
+  return { url: `http://127.0.0.1:${port}/latest.json`, hits: () => hits, close: () => new Promise((r) => server.close(r)) };
+}
+
+for (const variant of variants) {
+  test(`Windows app, ${variant.name}: update notices only after the user turns them on`, async () => {
+    test.skip(!!variant.needs && !existsSync(variant.needs), 'Run `npm run build:windows` first');
+    const profile = await mkdtemp(join(tmpdir(), 'ms-win-'));
+    const feed = await feedServer('9.9.9');
+    const open = async () => {
+      const app = await electron.launch({ ...variant.launch, env: { ...process.env, MS_TEST_USER_DATA: profile, MS_UPDATE_FEED: feed.url } });
+      // The download link opens the default browser: recorded instead.
+      await app.evaluate(({ shell }) => {
+        (globalThis as unknown as { opened: string[] }).opened = [];
+        shell.openExternal = async (url: string) => void (globalThis as unknown as { opened: string[] }).opened.push(url);
+      });
+      const page = await app.firstWindow();
+      return { app, page, errors: trackErrors(page) };
+    };
+    let app: ElectronApplication | undefined;
+    try {
+      const first = await open();
+      app = first.app;
+      await expect(first.page.getByRole('heading', { level: 1, name: 'Αρχική' })).toBeVisible();
+      await openFromMenu(first.page, 'Ρυθμίσεις');
+      const toggle = first.page.getByRole('switch', { name: /Έλεγχος για νέα έκδοση/ });
+      await expect(toggle).toHaveAttribute('aria-checked', 'false');
+      // Off by default: the app has not contacted the address at all.
+      expect(feed.hits()).toBe(0);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', 'true');
+      await first.page.getByRole('button', { name: 'Έλεγχος τώρα' }).click();
+      await expect(first.page.getByRole('status').filter({ hasText: 'Νέα έκδοση 9.9.9 διαθέσιμη.' })).toBeVisible();
+      expect(feed.hits()).toBe(1);
+      expectNoErrors(first.errors);
+      await app.close();
+
+      // Next start: one check, and a notice with the download button.
+      const second = await open();
+      app = second.app;
+      const notice = second.page.getByRole('status').filter({ hasText: 'Νέα έκδοση 9.9.9 διαθέσιμη' });
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText('Δοκιμαστική σημείωση έκδοσης');
+      expect(feed.hits()).toBe(2);
+      await notice.getByRole('button', { name: 'Λήψη' }).click();
+      await expect.poll(() => app!.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://example.org/SmartMilitaryScheduler-Setup.exe']);
+      // The page cannot make the program open a link of its own choosing.
+      expect(await second.page.evaluate(() => (window.desktop as unknown as { openUpdate: (u: string) => Promise<boolean> }).openUpdate('https://evil.example/'))).toBe(true);
+      expect(await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://example.org/SmartMilitaryScheduler-Setup.exe', 'https://example.org/SmartMilitaryScheduler-Setup.exe']);
+      expectNoErrors(second.errors);
+    } finally {
+      await app?.close().catch(() => {});
+      await feed.close();
+      await rm(profile, { recursive: true, force: true }).catch(() => {});
     }
   });
 }

@@ -1,0 +1,127 @@
+# Builds and tests every platform on GitHub's own machines:
+#   test     – type check, lint, unit tests, browser tests (Linux)
+#   windows  – installer + portable .exe, tested as installed programs (Windows)
+#   android  – APK + AAB (Linux, Android SDK)
+#   release  – on a version tag (v1.0.1 …): a GitHub release with all files
+#
+# Signing the Android files needs four repository secrets (Settings → Secrets
+# and variables → Actions); without them the APK/AAB are built unsigned:
+#   ANDROID_KEYSTORE_BASE64   base64 of release.jks (see README → Signing)
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: Build and test
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-web
+          path: test-results/
+          retention-days: 7
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:windows
+      # The installed program, the packaged program, the portable .exe and a real install → upgrade → uninstall.
+      - run: npx playwright install chromium
+      - run: npm run e2e:apps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/SmartMilitaryScheduler-Setup.exe
+            release/SmartMilitaryScheduler-Portable.exe
+            release/latest.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-windows
+          path: test-results/
+          retention-days: 7
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Signing key (from repository secrets, if set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No signing secrets: building unsigned files."; exit 0; fi
+          dir="$RUNNER_TEMP/signing"
+          mkdir -p "$dir"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$dir/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$dir/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$dir/keystore.properties"
+          echo "MS_ANDROID_SIGNING=$dir/keystore.properties" >> "$GITHUB_ENV"
+      - run: npm run build:android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            release/SmartMilitaryScheduler*.apk
+            release/SmartMilitaryScheduler*.aab
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: files/*
+          generate_release_notes: true

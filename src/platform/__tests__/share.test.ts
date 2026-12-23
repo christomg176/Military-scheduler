@@ -5,7 +5,7 @@ const share = vi.fn(async () => ({}));
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Filesystem: { writeFile } }));
 vi.mock('@capacitor/share', () => ({ Share: { share } }));
 
-const { shareFile } = await import('../nativeShare');
+const { shareFile } = await import('../android/share');
 
 describe('shareFile (Android app)', () => {
   beforeEach(() => {

@@ -1,5 +1,10 @@
-# Windows installer: `npm run build:windows` → release/Ypiresies-Setup-<version>.exe
+# Windows: `npm run build:windows` →
+#   release/SmartMilitaryScheduler-Setup.exe     (installer: Start menu + desktop shortcuts)
+#   release/SmartMilitaryScheduler-Portable.exe  (no installation; data next to the .exe)
 appId: local.ypiresies.scheduler
+# The data lives in %APPDATA%\SmartMilitaryScheduler (fixed in desktop/main.cjs),
+# so renaming the product does not lose it. Keep appId: it identifies the
+# installation that an update replaces.
 productName: Πρόγραμμα Υπηρεσιών
 executableName: Ypiresies
 copyright: Πρόγραμμα Υπηρεσιών
@@ -15,9 +20,20 @@ files:
 npmRebuild: false
 # Chromium's interface languages: Greek and English only.
 electronLanguages: [el, en-US]
+# Hardening switches baked into the program: it cannot be run as a plain
+# Node.js, ignores NODE_OPTIONS, and loads only its own checked app.asar.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 win:
   target:
     - target: nsis
+      arch: [x64]
+    - target: portable
       arch: [x64]
   icon: public/pwa-512x512.png
 nsis:
@@ -27,10 +43,15 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Πρόγραμμα Υπηρεσιών
-  # Uninstalling keeps the soldiers, duties and history.
+  # Uninstalling (and every update, which replaces the program) keeps the
+  # soldiers, duties and history: they live in %APPDATA%, not in the program folder.
   deleteAppDataOnUninstall: false
   language: "1032"
   installerLanguages: [el_GR]
   # A few installer strings have no Greek translation; NSIS uses English for them.
   warningsAsErrors: false
-  artifactName: Ypiresies-Setup-${version}.${ext}
+  artifactName: SmartMilitaryScheduler-Setup.${ext}
+portable:
+  artifactName: SmartMilitaryScheduler-Portable.${ext}
+  # Folder in %TEMP% where the portable copy unpacks itself at each start.
+  unpackDirName: SmartMilitaryScheduler

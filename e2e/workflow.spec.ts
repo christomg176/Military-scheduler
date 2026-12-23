@@ -63,6 +63,27 @@ test('soldiers → duty → generate → edit → export → statistics', async 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
+  // Drag and drop with the mouse: one name dropped on another swaps the two soldiers.
+  const cells = grid.locator('[data-drop-cell]');
+  await expect(cells).toHaveCount(7);
+  const names = (await cells.allTextContents()).map((t) => t.trim());
+  const [a, b] = (() => {
+    for (let i = 6; i > 1; i--) for (let j = i - 1; j > 0; j--) if (names[i] !== names[j]) return [j, i];
+    throw new Error(`no two different soldiers: ${names.join(', ')}`);
+  })();
+  await cells.nth(a).getByRole('button', { name: names[a], exact: true }).dragTo(cells.nth(b).getByRole('button', { name: names[b], exact: true }));
+  // A swap that breaks a rest rule asks first; confirm the override then.
+  const swapDialog = page.getByRole('dialog', { name: 'Ανταλλαγή' });
+  if (await swapDialog.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) {
+    await swapDialog.getByRole('checkbox').check();
+    await swapDialog.getByRole('button', { name: 'Ανταλλαγή' }).click();
+  }
+  await expect(cells.nth(a)).toHaveText(names[b]);
+  await expect(cells.nth(b)).toHaveText(names[a]);
+  await page.getByRole('button', { name: /^Αναίρεση/ }).click();
+  await expect(cells.nth(a)).toHaveText(names[a]);
+  await expect(cells.nth(b)).toHaveText(names[b]);
+
   // Export the week shown
   await page.getByRole('link', { name: 'Εξαγωγή', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Εξαγωγή' })).toBeVisible();

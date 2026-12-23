@@ -5,21 +5,50 @@
  * - The files are served from inside the program on the private `app://`
  *   scheme, so routes, IndexedDB and module scripts behave as on a website,
  *   and the data stays in the user's profile across restarts and updates.
- * - No network: every request that is not the app itself is cancelled, and
- *   the app has no auto-updater, telemetry or spell-check downloads.
+ * - No network: every request that is not the app itself is cancelled. No
+ *   telemetry, no spell-check downloads. The only exception is the optional
+ *   update check (updates.cjs), which is off unless the user turns it on.
  * - Downloads (Excel, PDF, backups) open the Windows "Save as" dialog.
+ * - The page runs sandboxed without Node.js; preload.cjs gives it four
+ *   functions, and every call is checked to come from the app's own page.
+ * - The portable .exe keeps its data in a folder next to itself.
  */
-const { app, BrowserWindow, Menu, protocol, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const updates = require('./updates.cjs');
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://local`;
-const ROOT = path.join(__dirname, '..', 'dist-windows');
+const APP_ROOT = path.join(__dirname, '..');
+const ROOT = path.join(APP_ROOT, 'dist-windows');
 // Tests use their own profile and save downloads without asking.
 const TEST_DOWNLOAD_DIR = process.env.MS_TEST_DOWNLOAD_DIR;
+
+/** The portable .exe (electron-builder sets PORTABLE_EXECUTABLE_DIR): data beside it, so it travels on a USB stick. */
+function portableDataDir() {
+  const dir = process.env.PORTABLE_EXECUTABLE_DIR;
+  if (!dir) return null;
+  const data = path.join(dir, 'SmartMilitaryScheduler-data');
+  try {
+    fs.mkdirSync(data, { recursive: true });
+    fs.accessSync(data, fs.constants.W_OK);
+    return data;
+  } catch {
+    // Read-only location (e.g. a CD or a protected folder): use the normal profile instead.
+    return null;
+  }
+}
+
+const PORTABLE = !!process.env.PORTABLE_EXECUTABLE_DIR;
+const portableData = portableDataDir();
+// The data folder, fixed here so that no rename of the project or product can
+// ever make an updated copy look for its data elsewhere: %APPDATA%\SmartMilitaryScheduler.
+const DATA_FOLDER = 'SmartMilitaryScheduler';
 if (process.env.MS_TEST_USER_DATA) app.setPath('userData', process.env.MS_TEST_USER_DATA);
+else if (portableData) app.setPath('userData', portableData);
+else app.setPath('userData', path.join(app.getPath('appData'), DATA_FOLDER));
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -73,6 +102,49 @@ function fileFor(url) {
   return path.extname(pathname) ? null : path.join(ROOT, 'index.html');
 }
 
+/** Calls from the page are answered only for the app's own page. */
+function handle(channel, fn) {
+  ipcMain.handle(channel, (event, ...args) => {
+    const url = event.senderFrame?.url ?? '';
+    if (!url.startsWith(`${ORIGIN}/`)) throw new Error('Not allowed');
+    return fn(...args);
+  });
+}
+
+function registerBridge() {
+  const feed = updates.feedUrl(APP_ROOT);
+  const userData = app.getPath('userData');
+  let lastFound = null;
+  // A separate session: the app's own session blocks every outside request.
+  const updateSession = session.fromPartition('update-check', { cache: false });
+  updateSession.setPermissionRequestHandler((_c, _p, callback) => callback(false));
+
+  handle('app:info', () => ({
+    version: app.getVersion(),
+    portable: PORTABLE,
+    dataDir: userData,
+    updates: { configured: !!feed, enabled: !!feed && updates.loadEnabled(userData) },
+  }));
+  handle('updates:set', (on) => {
+    if (!feed) return false;
+    updates.saveEnabled(userData, on === true);
+    return on === true;
+  });
+  handle('updates:check', async () => {
+    if (!feed || !updates.loadEnabled(userData)) return { status: 'off' };
+    const result = await updates.check((url, init) => updateSession.fetch(url, init), feed, app.getVersion());
+    lastFound = result.status === 'available' ? result.url : null;
+    const { url: _url, ...forPage } = result;
+    return forPage;
+  });
+  handle('updates:open', async () => {
+    // Only the link the program itself found in the feed, never one from the page.
+    if (!lastFound) return false;
+    await shell.openExternal(lastFound);
+    return true;
+  });
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1366,
@@ -88,6 +160,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
   win.once('ready-to-show', () => win.show());
@@ -138,6 +211,7 @@ if (!app.requestSingleInstanceLock()) {
       item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
     });
 
+    registerBridge();
     createWindow();
   });
 

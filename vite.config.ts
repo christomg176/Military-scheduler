@@ -79,6 +79,9 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       alias: { 'virtual:pwa-register/react': fileURLToPath(new URL('./src/test/pwaRegisterStub.ts', import.meta.url)) },
       include: ['src/**/*.test.{ts,tsx}'],
+      // Page tests load lazy chunks (charts, Excel) on first use; with every
+      // test file running in parallel that can pass the default 5 s.
+      testTimeout: 15_000,
     },
   };
 });

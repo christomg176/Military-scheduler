@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, Download, HardDrive, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { logActivity } from '../db/activity';
@@ -19,9 +19,12 @@ import { ConfirmDialog } from '../ui/components/ConfirmDialog';
 import { PageHeader } from '../ui/components/PageHeader';
 import { ThemeToggle } from '../ui/layout/ThemeToggle';
 import { InstallCard } from '../ui/layout/PwaStatus';
-import { IS_PACKAGED_APP, PLATFORM } from '../lib/platform';
+import { IS_PACKAGED_APP, PLATFORM } from '../platform';
 
 const t = el.settings;
+
+// Android only: the automatic copies on the phone (the other builds contain none of it).
+const AutoBackupCard = PLATFORM === 'android' ? lazy(() => import('../platform/android/AutoBackupCard').then((m) => ({ default: m.AutoBackupCard }))) : null;
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -282,6 +285,11 @@ export function Settings() {
         <RulesCard />
         <StorageCard />
         <BackupCard />
+        {AutoBackupCard && (
+          <Suspense fallback={null}>
+            <AutoBackupCard />
+          </Suspense>
+        )}
         <DangerCard />
         <Card title={t.about}>
           <dl className="grid grid-cols-2 gap-y-1 text-sm">

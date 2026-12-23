@@ -1,11 +1,13 @@
-// Builds the Android app: `npm run build:android` → release/Ypiresies-<version>.apk
-// (signed with the key in ~/.military-scheduler-signing, see README).
-// `node scripts/android.mjs debug` builds the debug APK used by the tests.
+// Builds the Android app: `npm run build:android` →
+//   release/SmartMilitaryScheduler.apk  (install directly on a phone)
+//   release/SmartMilitaryScheduler.aab  (upload to Google Play)
+// both signed with the key in ~/.military-scheduler-signing (see README).
+// `node scripts/android.mjs debug` builds a debug APK for testing.
 //
 // Finds a Java 21+ (JAVA_HOME, or ~/.jdks as Android Studio keeps them) and the
 // Android SDK (ANDROID_HOME, or the default Android Studio location).
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +16,6 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const android = join(root, 'android');
 const variant = process.argv[2] === 'debug' ? 'debug' : 'release';
 const windows = platform() === 'win32';
-const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 function javaMajor(home) {
   // `java -version` prints to stderr.
@@ -50,17 +51,24 @@ const env = {
   ...(windows ? { JAVA_TOOL_OPTIONS: [process.env.JAVA_TOOL_OPTIONS, '-Djavax.net.ssl.trustStoreType=Windows-ROOT'].filter(Boolean).join(' ') } : {}),
 };
 
-const task = variant === 'debug' ? 'assembleDebug' : 'assembleRelease';
+// Old outputs could be mistaken for this build's (e.g. a signed APK from before the key was removed).
+const outputs = join(android, 'app', 'build', 'outputs');
+rmSync(outputs, { recursive: true, force: true });
+
+const task = variant === 'debug' ? 'assembleDebug' : 'assembleRelease bundleRelease';
 // Windows runs .bat files only through the shell; the path is quoted for spaces.
 const gradlew = windows ? `"${join(android, 'gradlew.bat')}"` : './gradlew';
 const run = spawnSync(`${gradlew} ${task} --console=plain`, { cwd: android, env, stdio: 'inherit', shell: true });
 if (run.status !== 0) process.exit(run.status ?? 1);
 
-const built = join(android, 'app', 'build', 'outputs', 'apk', variant, `app-${variant}.apk`);
-const unsigned = join(android, 'app', 'build', 'outputs', 'apk', variant, `app-${variant}-unsigned.apk`);
-const apk = existsSync(built) ? built : unsigned;
+const signed = existsSync(join(outputs, 'apk', variant, `app-${variant}.apk`));
+const apk = join(outputs, 'apk', variant, signed ? `app-${variant}.apk` : `app-${variant}-unsigned.apk`);
+const suffix = `${variant === 'debug' ? '-debug' : ''}${signed ? '' : '-unsigned'}`;
 mkdirSync(join(root, 'release'), { recursive: true });
-const target = join(root, 'release', `Ypiresies-${version}${variant === 'debug' ? '-debug' : ''}${apk === unsigned ? '-unsigned' : ''}.apk`);
-copyFileSync(apk, target);
-console.log(`\n${target}`);
-if (apk === unsigned) console.log('Unsigned: create the signing key first (README → Android app), or Android will refuse to install it.');
+const copies = [[apk, join(root, 'release', `SmartMilitaryScheduler${suffix}.apk`)]];
+if (variant === 'release') copies.push([join(outputs, 'bundle', 'release', 'app-release.aab'), join(root, 'release', `SmartMilitaryScheduler${suffix}.aab`)]);
+for (const [from, to] of copies) {
+  copyFileSync(from, to);
+  console.log(to);
+}
+if (!signed) console.log('Unsigned: create the signing key first (README → Android app), or Android will refuse to install it.');
