@@ -14,9 +14,17 @@ export function expectNoErrors(errors: string[]): void {
   expect(errors, errors.join('\n')).toEqual([]);
 }
 
-/** Navigates with the sidebar (desktop) as a user would. */
+/**
+ * Navigates with the menu as a user would: the sidebar when the window is at
+ * least 1024px wide, otherwise the «Μενού» button and its side menu (small
+ * screens, e.g. the 1024×768 screen of GitHub's Windows machines).
+ */
 export async function openFromMenu(page: Page, label: string): Promise<void> {
-  await page.getByRole('navigation').getByRole('link', { name: label, exact: true }).click();
+  const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true });
+  const menuButton = page.getByRole('button', { name: 'Μενού', exact: true });
+  await expect(link.or(menuButton).first()).toBeVisible();
+  if (!(await link.isVisible())) await menuButton.click();
+  await link.click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
