@@ -97,6 +97,60 @@ Everything Partner Center asks for, ready to paste. The package is built with
 
 **Store logos:** optional. Partner Center takes the icons from the package.
 
+## Store listing: English (en-US)
+
+The package declares Greek and English, so Partner Center asks for both
+listings. The app itself is in Greek; the English text says so.
+
+**Product name:** Smart Military Scheduler
+
+**Short description:**
+
+> Fair, fast duty scheduling for military units: soldiers, duties, leave and off-duty days, with automatic assignment that follows every rule and shares the workload fairly. Works completely offline; your data stays on your computer. The app's interface is in Greek.
+
+**Description:**
+
+> Smart Military Scheduler builds a duty roster in seconds and keeps it fair for everyone. The app's interface is in Greek.
+>
+> WHAT IT DOES
+> • Add your soldiers and duties (e.g. gate, patrol, barracks guard) or create your own, with times, difficulty, rest before and after, and who is allowed to do them.
+> • Record leave, unavailability and off-duty days.
+> • Press "New schedule": the app assigns the duties following every rule (overlaps, rest, leave, eligibility) and shares the workload fairly: total, difficult, night and weekend duties, and rotation, also taking the previous weeks into account.
+> • See why each soldier got what they got, and a fairness score per soldier.
+>
+> FULL CONTROL
+> • One-click changes, locked assignments, regenerating just one day or one duty with a preview of the changes, undo and redo.
+> • Replacements with suggested candidates ranked by suitability.
+>
+> IMPORT AND EXPORT
+> • Import soldiers and duties from Excel with automatic column matching.
+> • Export to Excel with colors and filters, and to PDF ready for the notice board.
+> • Statistics with charts per soldier and duty.
+>
+> PRIVACY
+> • Works completely without internet. There is no account and nothing is sent anywhere.
+> • Backups to a file whenever you want.
+>
+> Note: the Microsoft Store version's data is deleted when the app is uninstalled. Keep a backup from the Settings page.
+
+**What's new in this version:**
+
+> First release on the Microsoft Store.
+
+**Product features:**
+
+1. Automatic duty roster that follows every rule and shares the workload fairly
+2. Leave, unavailability and off-duty days
+3. Your own duties with times, difficulty and rest periods
+4. Locks, edits, replacements and undo
+5. Import from Excel, export to Excel and PDF
+6. Statistics and a fairness score per soldier
+7. Works without internet; your data stays on your computer
+
+**Search terms:** duty roster, scheduler, military, shifts, rota, roster, Greek
+
+**Screenshots:** the same five files as the Greek listing.
+
 ## Submission options
 
 - **Notes for certification:** *The app is fully offline and needs no account or sign-in. To try it: Στρατιώτες → «Νέος στρατιώτης» (add 3–4), Πρόγραμμα → «Νέο πρόγραμμα» → choose a start date → «Επόμενο» three times → «Δημιουργία προγράμματος» → «Αποθήκευση προγράμματος».*
