@@ -95,7 +95,7 @@ Everything Partner Center asks for, ready to paste. The package is built with
 
 **Screenshots:** the PNG files in `release/store-screenshots/` (1920×1080, made with `npm run store:screenshots`). Upload them in this order: home page, schedule, new schedule, statistics, soldiers.
 
-**Store logos:** optional. Partner Center takes the icons from the package.
+**Store logos:** in `store/logos/` (made by `npm run icons` from the same drawing as the app icon): 1:1 box art `box-art-1x1-2160.png`, 2:3 poster art `poster-art-2x3-1440x2160.png`, 1:1 app tile icon `app-tile-icon-1x1-300.png`. Upload the same files for every language.
 
 ## Store listing: English (en-US)
 

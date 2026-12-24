@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Menu, Shield, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { el } from '../../i18n/el';
 import { cn } from '../../lib/cn';
 import { Toaster } from '../components/Toaster';
@@ -47,9 +47,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 function Brand() {
   return (
     <div className="flex items-center gap-2 px-5 py-3">
-      <div className="rounded-lg bg-brand-700 p-1.5 text-white">
-        <Shield className="h-5 w-5" aria-hidden />
-      </div>
+      <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-9 w-9 shrink-0" />
       <div className="leading-tight">
         <div className="text-sm font-semibold text-slate-900 dark:text-slate-50">{el.appName}</div>
         <div className="text-xs text-slate-500 dark:text-slate-400">{el.appSubtitle}</div>

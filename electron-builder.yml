@@ -70,7 +70,7 @@ appx:
   # The reserved Store name: Start menu, taskbar and the Store page show it.
   displayName: Smart Military Scheduler
   applicationId: SmartMilitaryScheduler
-  backgroundColor: "#1f3a2e"
+  backgroundColor: transparent
   showNameOnTiles: true
   languages: [el-GR, en-US]
   # Windows 10 1809 is the oldest Windows that Electron supports; tested up to Windows 11 24H2.
