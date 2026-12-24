@@ -64,15 +64,21 @@ async function closeOtherAppNotResponding(): Promise<void> {
   if (!hung) return;
   if (hung === PKG) throw new Error('The app itself is not responding');
   test.info().annotations.push({ type: 'closed hung app', description: hung });
+  // No Back key as a fallback: if the dialog has gone meanwhile, Back would close this app.
   await dev()
     .tap({ pkg: 'android', text: /^(Close app|Wait)$/ }, { timeout: 5_000 })
-    .catch(() => dev().input.press('Back'));
+    .catch(() => undefined);
 }
-/** Waits for something of this app on screen, closing other apps' "isn't responding" dialogs meanwhile. */
+/**
+ * Waits for something of this app on screen, closing other apps' "isn't
+ * responding" dialogs meanwhile and bringing the app back if Android put
+ * another window in front.
+ */
 async function waitOnScreen(selector: { text: RegExp }, timeout: number): Promise<void> {
   const until = Date.now() + timeout;
   for (;;) {
     await closeOtherAppNotResponding();
+    if (!(await focus()).includes(PKG)) await start();
     try {
       await dev().wait({ pkg: PKG, ...selector }, { timeout: 10_000 });
       return;
