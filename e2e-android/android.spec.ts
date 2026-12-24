@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { _android as android, expect, test, type AndroidDevice, type Page, type TestInfo } from '@playwright/test';
 import { addSoldier, expectNoErrors, openFromMenu, trackErrors } from '../e2e/helpers';
@@ -54,6 +55,33 @@ const focus = async () =>
   '';
 const start = () => sh(`am start -W -n ${ACTIVITY}`);
 /**
+ * On a slow emulator another app (often the Pixel Launcher) can stop
+ * responding, and Android's "isn't responding" dialog then covers our window.
+ * Closes such a dialog for another app; fails if it is about this app.
+ */
+async function closeOtherAppNotResponding(): Promise<void> {
+  const hung = /mCurrentFocus=Window\{\S+ \S+ Application Not Responding: ([^}\s]+)\}/.exec(await sh('dumpsys window'))?.[1];
+  if (!hung) return;
+  if (hung === PKG) throw new Error('The app itself is not responding');
+  test.info().annotations.push({ type: 'closed hung app', description: hung });
+  await dev()
+    .tap({ pkg: 'android', text: /^(Close app|Wait)$/ }, { timeout: 5_000 })
+    .catch(() => dev().input.press('Back'));
+}
+/** Waits for something of this app on screen, closing other apps' "isn't responding" dialogs meanwhile. */
+async function waitOnScreen(selector: { text: RegExp }, timeout: number): Promise<void> {
+  const until = Date.now() + timeout;
+  for (;;) {
+    await closeOtherAppNotResponding();
+    try {
+      await dev().wait({ pkg: PKG, ...selector }, { timeout: 10_000 });
+      return;
+    } catch (error) {
+      if (Date.now() > until) throw error;
+    }
+  }
+}
+/**
  * Starts (or brings back) the app and waits until it has the focus. Asks again
  * while it has not: right after an emulator boots Android can drop the first start.
  */
@@ -62,6 +90,7 @@ async function openApp(): Promise<void> {
   await expect
     .poll(
       async () => {
+        await closeOtherAppNotResponding();
         const current = await focus();
         if (!current.includes(PKG)) await start();
         return current;
@@ -132,10 +161,22 @@ function signForTest(unsigned: string): string {
 
 // eslint-disable-next-line no-empty-pattern
 test.beforeAll(async ({}, testInfo) => {
-  try {
-    [device] = await android.devices();
-  } catch {
-    // no adb server running
+  // Without a running adb server Playwright's connection error escapes a try, so check first.
+  const adb = await new Promise<boolean>((resolve) => {
+    const socket = connect(5037, '127.0.0.1');
+    const done = (up: boolean) => {
+      socket.destroy();
+      resolve(up);
+    };
+    socket.once('connect', () => done(true)).once('error', () => done(false));
+    socket.setTimeout(2_000, () => done(false));
+  });
+  if (adb) {
+    try {
+      [device] = await android.devices();
+    } catch {
+      // adb answered but listed nothing usable
+    }
   }
   if (!device) {
     skipReason = 'No Android device or emulator connected (adb devices).';
@@ -201,7 +242,7 @@ test('release APK: installs, starts, shows the app, no permissions, not a debug 
 
   await openApp();
   // The page itself, read through Android's accessibility tree (no debugging in release builds).
-  await dev().wait({ pkg: PKG, text: /Αρχική/ }, { timeout: 90_000 });
+  await waitOnScreen({ text: /Αρχική/ }, 90_000);
   await shot('release-home');
   const pid = await sh(`pidof ${PKG}`);
   expect(pid).toMatch(/^\d+/);
