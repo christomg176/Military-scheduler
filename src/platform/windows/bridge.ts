@@ -5,6 +5,8 @@
 export interface DesktopInfo {
   version: string;
   portable: boolean;
+  /** Installed from the Microsoft Store (MSIX). */
+  store?: boolean;
   dataDir: string;
   updates: { configured: boolean; enabled: boolean };
 }

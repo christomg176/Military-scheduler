@@ -59,3 +59,22 @@ portable:
   artifactName: SmartMilitaryScheduler-Portable.${ext}
   # Folder in %TEMP% where the portable copy unpacks itself at each start.
   unpackDirName: SmartMilitaryScheduler
+# Microsoft Store: `npm run build:store` →
+#   release/SmartMilitaryScheduler-Store.msix  (upload in Partner Center; Microsoft signs it)
+# Identity values from Partner Center → the app → Product identity. They are
+# not secret, but must match exactly or the upload is refused.
+appx:
+  identityName: CHRISTOMG.SmartMilitaryScheduler
+  publisher: CN=BB7A6AFE-B5C3-4114-926D-B328D203DC97
+  publisherDisplayName: CHRISTOMG
+  # The reserved Store name: Start menu, taskbar and the Store page show it.
+  displayName: Smart Military Scheduler
+  applicationId: SmartMilitaryScheduler
+  backgroundColor: "#1f3a2e"
+  showNameOnTiles: true
+  languages: [el-GR, en-US]
+  # Windows 10 1809 is the oldest Windows that Electron supports; tested up to Windows 11 24H2.
+  minVersion: 10.0.17763.0
+  maxVersionTested: 10.0.26100.0
+  artifactName: SmartMilitaryScheduler-Store.msix
+  # Tiles and logos: build-resources/appx (npm run icons).

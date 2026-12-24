@@ -22,6 +22,7 @@
   "include": [
     "e2e",
     "e2e-apps",
-    "e2e-android"
+    "e2e-android",
+    "store"
   ]
 }

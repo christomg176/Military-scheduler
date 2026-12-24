@@ -190,7 +190,15 @@ Use the files GitHub builds for the public release, not the ones from a local `n
 
 ### Stores
 
-Microsoft Store accepts the Windows installer, and its developer account is free for individuals. Google Play takes the `.aab`, with a $25 developer account and, for new personal accounts, a 14-day closed test with 12 testers. The App Store needs a Mac with Xcode and a $99/year account.
+**Microsoft Store** (free developer account): the app is submitted as an MSIX package, which Microsoft signs. A Store `.exe` installer would need a paid code-signing certificate.
+
+- `npm run build:store` → `release/SmartMilitaryScheduler-Store.msix`. The identity (`CHRISTOMG.SmartMilitaryScheduler`, publisher `CN=BB7A6AFE-…`) is in `electron-builder.yml` → `appx` and must match Partner Center → Product identity. Tiles and logos come from `build-resources/appx` (`npm run icons`).
+- `npm run store:screenshots` → `release/store-screenshots/`: five 1920×1080 pictures of the real app with a fictitious unit.
+- [store/microsoft-store.md](store/microsoft-store.md) holds every text Partner Center asks for: description, features, search terms, category, age rating, the `runFullTrust` answer and notes for certification. [PRIVACY.md](PRIVACY.md) is the privacy policy.
+- In the Store version the Store installs updates, so the app's own update notices are off. Windows keeps its data inside the package (`%LOCALAPPDATA%\Packages\CHRISTOMG.SmartMilitaryScheduler_…`), shown in Ρυθμίσεις, and **removes it on uninstall**. Data moves between versions by backup and restore.
+- Every Store update needs a higher `version` than the last submission.
+
+Google Play takes the `.aab`, with a $25 developer account and, for new personal accounts, a 14-day closed test with 12 testers. The App Store needs a Mac with Xcode and a $99/year account.
 
 ## Tests and performance
 

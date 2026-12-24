@@ -18,6 +18,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const updates = require('./updates.cjs');
+const store = require('./store.cjs');
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://local`;
@@ -42,6 +43,8 @@ function portableDataDir() {
 }
 
 const PORTABLE = !!process.env.PORTABLE_EXECUTABLE_DIR;
+/** Installed from the Microsoft Store (MSIX package): the Store updates it. */
+const STORE = process.windowsStore === true;
 const portableData = portableDataDir();
 // The data folder, fixed here so that no rename of the project or product can
 // ever make an updated copy look for its data elsewhere: %APPDATA%\SmartMilitaryScheduler.
@@ -111,8 +114,15 @@ function handle(channel, fn) {
   });
 }
 
+/** Where the data really is: in a Store install, inside the package's own folder. */
+function dataLocation(userData) {
+  if (!STORE) return userData;
+  return store.storeDataDir({ execPath: process.execPath, appData: app.getPath('appData'), localAppData: process.env.LOCALAPPDATA, userData });
+}
+
 function registerBridge() {
-  const feed = updates.feedUrl(APP_ROOT);
+  // Store installs get their updates from the Store: no notices of our own.
+  const feed = STORE ? null : updates.feedUrl(APP_ROOT);
   const userData = app.getPath('userData');
   let lastFound = null;
   // A separate session: the app's own session blocks every outside request.
@@ -122,7 +132,8 @@ function registerBridge() {
   handle('app:info', () => ({
     version: app.getVersion(),
     portable: PORTABLE,
-    dataDir: userData,
+    store: STORE,
+    dataDir: dataLocation(userData),
     updates: { configured: !!feed, enabled: !!feed && updates.loadEnabled(userData) },
   }));
   handle('updates:set', (on) => {

@@ -60,20 +60,28 @@ test('portable .exe from its own folder: starts, keeps its data next to itself',
     // It unpacks ~250 MB first: allow time.
     type Target = { type: string; url: string; webSocketDebuggerUrl: string };
     let page: Target | undefined;
-    await expect
-      .poll(
-        async () => {
-          const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json() as Promise<Target[]>, () => []);
-          page = targets.find((t) => t.type === 'page' && t.url === 'app://local/');
-          return !!page;
-        },
-        { timeout: 150_000, intervals: [1000] },
-      )
-      .toBe(true);
-    const evaluate = async <T,>(expression: string): Promise<T> => (await cdp<{ result: { value: T } }>(page!.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+    const findPage = async () => {
+      const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json() as Promise<Target[]>, () => []);
+      page = targets.find((t) => t.type === 'page' && t.url === 'app://local/');
+      return !!page;
+    };
+    await expect.poll(findPage, { timeout: 150_000, intervals: [1000] }).toBe(true);
+    // Right after the first start of a new .exe the page can still be replaced
+    // (and the antivirus may be scanning): retry, finding the page again each time.
+    const evaluate = async <T,>(expression: string): Promise<T> => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return (await cdp<{ result: { value: T } }>(page!.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+        } catch (error) {
+          if (attempt === 5) throw error;
+          await new Promise((r) => setTimeout(r, 2000));
+          await findPage();
+        }
+      }
+    };
     await expect.poll(() => evaluate<string>("document.querySelector('h1')?.textContent ?? ''"), { timeout: 30_000 }).toBe('Αρχική');
     const info = await evaluate<DesktopInfo>('window.desktop.info()');
-    expect(info).toMatchObject({ version: VERSION, portable: true, dataDir: join(folder, 'SmartMilitaryScheduler-data') });
+    expect(info).toMatchObject({ version: VERSION, portable: true, store: false, dataDir: join(folder, 'SmartMilitaryScheduler-data') });
     await expect.poll(async () => (existsSync(info.dataDir) ? await readdir(info.dataDir) : []), { timeout: 30_000 }).toContain('IndexedDB');
 
     // Closed like the window's close button: the .exe cleans up its unpacked copy and exits.

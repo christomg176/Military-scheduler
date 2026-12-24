@@ -59,7 +59,7 @@ for (const variant of variants) {
       expect(await page.evaluate(() => [typeof (window as unknown as { require?: unknown }).require, typeof (window as unknown as { process?: unknown }).process])).toEqual(['undefined', 'undefined']);
       expect(await page.evaluate(() => Object.keys(window.desktop ?? {}).sort())).toEqual(['checkForUpdates', 'info', 'openUpdate', 'setUpdateChecks']);
       const info = await page.evaluate(() => window.desktop!.info());
-      expect(info).toEqual({ version: VERSION, portable: false, dataDir: profile, updates: { configured: false, enabled: false } });
+      expect(info).toEqual({ version: VERSION, portable: false, store: false, dataDir: profile, updates: { configured: false, enabled: false } });
       // The app asks that its storage is never cleared to free space, and Windows' Chromium grants it.
       await expect.poll(() => page.evaluate(() => navigator.storage.persisted())).toBe(true);
 

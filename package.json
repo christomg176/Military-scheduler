@@ -26,6 +26,8 @@
     "app:windows": "vite build --mode windows && electron .",
     "build:windows": "tsc -b && vite build --mode windows && electron-builder --win --publish never && node scripts/release-feed.mjs",
     "e2e:windows": "vite build --mode windows && playwright test -c playwright.apps.config.ts windows",
+    "build:store": "tsc -b && vite build --mode windows && electron-builder --win appx --publish never",
+    "store:screenshots": "vite build --mode windows && playwright test -c playwright.store.config.ts",
     "build:android": "tsc -b && vite build --mode android && cap sync android && node scripts/android.mjs",
     "build:android:debug": "vite build --mode android && cap sync android && node scripts/android.mjs debug",
     "e2e:android": "playwright test -c playwright.android.config.ts",

@@ -23,6 +23,7 @@
     "playwright.config.ts",
     "playwright.apps.config.ts",
     "playwright.android.config.ts",
+    "playwright.store.config.ts",
     "capacitor.config.ts"
   ]
 }
